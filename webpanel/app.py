@@ -1276,7 +1276,7 @@ async def settings_channel_save(request: Request, channel_id: str = Form(""), ch
     if not check_session(request):
         return RedirectResponse("/login", status_code=303)
     channel_id = channel_id.strip()
-    if channel_id and not re.fullmatch(r"-?\\d+", channel_id):
+    if channel_id and not re.fullmatch(r"-?\d+", channel_id):
         return RedirectResponse("/settings/channel?err=آیدی کانال باید عددی باشد", status_code=303)
     env_set_many({"REQUIRED_CHANNEL_ID": channel_id or "0", "REQUIRED_CHANNEL_INVITE": channel_invite.strip()})
     restart_bot()
