@@ -28,7 +28,7 @@
                     {% if panel.key == default_panel %}پیش‌فرض{% else %}—{% endif %}
                     <form method="post" action="/settings/panel/test/{{ panel.key }}" class="inline-form">
                         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                        <button type="submit" class="btn btn-secondary">تست اتصال</button>
+                        <button type="submit" class="btn btn-primary">تست اتصال</button>
                     </form>
                     <form method="post" action="/settings/panel/delete/{{ panel.key }}" class="inline-form" onsubmit="return confirm('این پنل حذف شود؟ اگر در سفارش‌ها یا بسته‌ها استفاده شده باشد حذف نخواهد شد.');">
                         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
