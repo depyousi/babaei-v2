@@ -532,6 +532,16 @@ async def bot_control(action: str, request: Request):
         return RedirectResponse("/login", status_code=303)
     if action not in ("start", "stop", "restart"):
         return RedirectResponse("/?err=دستور نامعتبر", status_code=303)
+    if action in ("start", "restart"):
+        env = env_get_all()
+        try:
+            configured_panels = json.loads(env.get("PANELS_JSON", "[]") or "[]")
+        except Exception:
+            configured_panels = []
+        if (not env.get("BOT_TOKEN") or env.get("BOT_TOKEN") == "SETUP_REQUIRED"
+                or not env.get("SUPPORT") or env.get("SUPPORT") == "@SETUP_REQUIRED"
+                or not env.get("ADMIN_IDS") or not configured_panels):
+            return RedirectResponse("/?err=ابتدا تنظیمات ربات و حداقل یک پنل اتصال را کامل کنید", status_code=303)
     import subprocess
     try:
         result = subprocess.run(
