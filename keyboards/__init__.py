@@ -14,7 +14,7 @@ def _style(group: str) -> str:
     """Return a Telegram-supported button style, configurable per installation."""
     value = os.getenv(f"BABAIE_BUTTON_STYLE_{group.upper()}", "").strip().lower()
     return value if value in _ALLOWED_STYLES else {
-        "main": "primary", "action": "primary", "success": "success",
+        "main": "danger", "action": "danger", "success": "success",
         "danger": "danger", "neutral": "primary",
     }.get(group, "primary")
 
