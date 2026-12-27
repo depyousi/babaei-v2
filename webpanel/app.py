@@ -1109,10 +1109,10 @@ async def settings_panel_test(panel_key: str, request: Request):
         adapter = registry.get(panel_key)
         # Use a harmless documented list/status endpoint; never create or modify clients.
         if adapter.config.name == "sanaei":
-            path = f"{adapter.config.base_path.strip('/')}/panel/api/server/status".lstrip("/")
+            path = f"{adapter.config.base_path.strip('/')}/panel/api/inbounds/list".lstrip("/")
             await adapter.transport.request("GET", path)
         else:
-            await adapter.transport.request("GET", adapter._path("users"), params={"limit": 1})
+            await adapter.transport.request("GET", adapter._path("users"), params={"limit": 100, "q": "babaei_connection_check"})
         return RedirectResponse(
             f"/settings/panel?ok=اتصال پنل {panel_key} برقرار است",
             status_code=303,
