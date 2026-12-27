@@ -1073,18 +1073,43 @@ async def settings_bot_page(request: Request):
     if not check_session(request):
         return RedirectResponse("/login", status_code=303)
     env = env_get_all()
+    style_defaults = {"MAIN": "primary", "ACTION": "primary", "SUCCESS": "success",
+                      "DANGER": "danger", "NEUTRAL": "primary"}
+    button_styles = {
+        key: env.get("BABAIE_BUTTON_STYLE_" + key, default)
+        for key, default in style_defaults.items()
+    }
     return templates.TemplateResponse(
         "settings_bot.html",
         {"request": request, "bot_token_set": bool(env.get("BOT_TOKEN")),
-         "admin_ids": env.get("ADMIN_IDS", "")},
+         "admin_ids": env.get("ADMIN_IDS", ""), "button_styles": button_styles},
     )
 
 
 @app.post("/settings/bot")
-async def settings_bot_save(request: Request, bot_token: str = Form(""), admin_ids: str = Form(...)):
+async def settings_bot_save(
+    request: Request,
+    bot_token: str = Form(""),
+    admin_ids: str = Form(...),
+    style_main: str = Form("primary"),
+    style_action: str = Form("primary"),
+    style_success: str = Form("success"),
+    style_danger: str = Form("danger"),
+    style_neutral: str = Form("primary"),
+):
     if not check_session(request):
         return RedirectResponse("/login", status_code=303)
-    updates = {"ADMIN_IDS": admin_ids}
+    allowed_styles = {"primary", "success", "danger"}
+    selected_styles = {
+        "BABAIE_BUTTON_STYLE_MAIN": style_main,
+        "BABAIE_BUTTON_STYLE_ACTION": style_action,
+        "BABAIE_BUTTON_STYLE_SUCCESS": style_success,
+        "BABAIE_BUTTON_STYLE_DANGER": style_danger,
+        "BABAIE_BUTTON_STYLE_NEUTRAL": style_neutral,
+    }
+    if any(value not in allowed_styles for value in selected_styles.values()):
+        return RedirectResponse("/settings/bot?err=رنگ انتخاب‌شده معتبر نیست", status_code=303)
+    updates = {"ADMIN_IDS": admin_ids, **selected_styles}
     if bot_token.strip():
         updates["BOT_TOKEN"] = bot_token.strip()
     env_set_many(updates)
