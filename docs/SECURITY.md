@@ -10,7 +10,9 @@ The installer writes private settings to `/etc/babaei-v2/babaei.env` and uses a
 PBKDF2-SHA256 password hash for the initial web administrator. There is no
 hard-coded username/password fallback.
 
-- The installer does not enable or reset UFW by default; existing firewall rules are preserved. Administrators must explicitly review required ports before changing firewall policy.\n\n## Runtime boundaries
+- The installer does not enable or reset UFW by default; existing firewall rules are preserved. Administrators must explicitly review required ports before changing firewall policy.
+
+## Runtime boundaries
 
 - Bot and web services run as the dedicated unprivileged `babaei-v2` account.
 - The web server binds to loopback; Caddy is the only public HTTP(S) entry point.
