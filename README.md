@@ -179,7 +179,11 @@ sudo -u babaei-owner /opt/babaei-owner/.venv/bin/python \
 The generated store token is shown once. Enter the Owner Center HTTPS URL and that
 store token in the store's private configuration. The store sends only aggregate
 counts, total order value, pending-payment count, panel-type counts and software
-version. The API rejects unknown payload fields; customer IDs, usernames, emails,
+version. New customer installations default to
+`OWNER_CENTER_INSTALLATION_ROLE=customer` and `OWNER_CENTER_ADS_ENABLED=0`.
+Only the owner's own installation may explicitly set the role to `owner` and
+ads flag to `1`; only that installation synchronizes and displays Owner Center
+campaigns. Never copy the owner's private token into customer installations. The API rejects unknown payload fields; customer IDs, usernames, emails,
 VPN/subscription links, configs, messages, credentials and payment details are not
 accepted. Owner Center has no remote command or release-install endpoint.
 
