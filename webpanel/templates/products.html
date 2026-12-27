@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}بسته‌ها و پنل مقصد{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>بسته‌ها و پنل مقصد</h1>
+    <p class="page-sub">برای هر بسته، پنل مقصد جداگانه تعیین می‌شود. سفارش‌های ثبت‌شده، کلید پنل خود را حفظ می‌کنند.</p>
+</div>
+<div class="panel-card">
+    <h2 class="panel-title">افزودن بسته جدید</h2>
+    {% if panel_options %}
+    <form method="post" action="/products/add" class="form-grid">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <div class="field"><label>نام بسته</label><input name="name" maxlength="60" required placeholder="مثلاً بسته اقتصادی"></div>
+        <div class="field"><label>پنل مقصد</label><select name="panel_key" required>
+            {% for p in panel_options %}<option value="{{ p.key }}">{{ p.key }} — {{ p.type|upper }}</option>{% endfor %}
+        </select></div>
+        <div class="field"><label>حجم (GB)</label><input type="number" name="traffic_gb" min="0.1" max="10000" step="0.1" required></div>
+        <div class="field"><label>مدت (روز)</label><input type="number" name="duration_days" min="1" max="3650" value="30" required></div>
+        <div class="field"><label>قیمت (تومان)</label><input type="number" name="price" min="0" required></div>
+        <button type="submit" class="btn btn-primary">ثبت بسته</button>
+    </form>
+    {% else %}
+    <p class="muted-text">ابتدا حداقل یک پنل را در پیکربندی خصوصی نصب تعریف کنید.</p>
+    {% endif %}
+</div>
+<div class="panel-card">
+    <h2 class="panel-title">بسته‌های فعلی</h2>
+    {% if products %}
+    <table class="data-table"><thead><tr><th>نام</th><th>حجم</th><th>مدت</th><th>قیمت</th><th>پنل</th><th>وضعیت</th><th></th></tr></thead><tbody>
+    {% for p in products %}
+    <tr><td>{{ p.name }}</td><td>{{ p.traffic_gb }} GB</td><td>{{ p.duration_days }} روز</td><td>{{ "{:,}".format(p.price) }} تومان</td><td><code>{{ p.panel_key }}</code></td><td>{{ "فعال" if p.enabled else "غیرفعال" }}</td><td><form method="post" action="/products/{{ p.id }}/delete" onsubmit="return confirm('این بسته حذف شود؟')">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="btn btn-danger" type="submit">حذف</button></form></td></tr>
+    {% endfor %}
+    </tbody></table>
+    {% else %}<p class="muted-text">هنوز بسته‌ای ثبت نشده است.</p>{% endif %}
+</div>
+{% endblock %}

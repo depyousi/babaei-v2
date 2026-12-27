@@ -1,0 +1,2 @@
+# Main Caddyfile. Individual site blocks are installed into /etc/caddy/sites.d/.
+import /etc/caddy/sites.d/*.caddy

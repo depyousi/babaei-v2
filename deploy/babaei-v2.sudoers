@@ -1,0 +1,4 @@
+# The web panel may control only the dedicated Babaei bot service.
+babaei-v2 ALL=(root) NOPASSWD: /usr/bin/systemctl start babaei-v2-bot.service
+babaei-v2 ALL=(root) NOPASSWD: /usr/bin/systemctl stop babaei-v2-bot.service
+babaei-v2 ALL=(root) NOPASSWD: /usr/bin/systemctl restart babaei-v2-bot.service

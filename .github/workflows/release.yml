@@ -1,0 +1,68 @@
+name: Build and publish Babaei release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install test dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run tests and static checks
+        env:
+          BOT_TOKEN: "123456:dummy-token-for-import-smoke-test"
+          SUPPORT: "@babaei_test_support"
+          ADMIN_IDS: "1"
+          DEFAULT_PANEL: "default"
+          PANELS_JSON: '[{"key":"default","type":"nexora","base_url":"https://panel.example","api_token":"dummy-test-token","template_id":1}]'
+          DB_PATH: "/tmp/babaei-ci.sqlite3"
+          PANEL_ADMIN_USER: "ci-admin"
+          PANEL_ADMIN_PASSWORD_HASH: ""
+        run: |
+          python -m unittest discover -s tests -v
+          python -m compileall -q .
+          python -c "import main; import webpanel.app; import owner_center.app"
+          bash -n install.sh
+          bash -n scripts/install_caddy_site.sh
+          bash -n scripts/update.sh
+          bash -n owner_center/install.sh
+          bash -n owner_center/update.sh
+
+      - name: Build clean release archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/release-stage"
+          rsync -a \
+            --exclude='.git/' \
+            --include='.env.example' --exclude='.env' --exclude='.env.*' \
+            --exclude='.venv/' --exclude='venv/' \
+            --exclude='data/' --exclude='backups/' --exclude='receipts/' \
+            --exclude='__pycache__/' --exclude='*.pyc' \
+            --exclude='*.db' --exclude='*.sqlite' --exclude='*.sqlite3' \
+            --exclude='*.pem' --exclude='*.key' --exclude='*.crt' \
+            --exclude='*.tar' --exclude='*.tar.gz' --exclude='*.zip' \
+            ./ "$RUNNER_TEMP/release-stage/"
+          tar -czf babaei-release.tar.gz -C "$RUNNER_TEMP/release-stage" .
+          sha256sum babaei-release.tar.gz > babaei-release.tar.gz.sha256
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            babaei-release.tar.gz babaei-release.tar.gz.sha256 \
+            --title "Babaei $GITHUB_REF_NAME" --generate-notes

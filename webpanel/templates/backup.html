@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}بکاپ دیتابیس{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>بکاپ دیتابیس</h1>
+    <p class="page-sub">فقط از دیتابیس فروشگاه نسخه پشتیبان تهیه می‌شود؛ فایل‌های اجرایی و تنظیمات محرمانه وارد بکاپ وب نمی‌شوند.</p>
+</div>
+<div class="panel-card">
+    <form method="post" action="/backup/create">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-primary">ساخت بکاپ جدید</button>
+    </form>
+</div>
+<div class="panel-card">
+    <h2 class="panel-title">نسخه‌های پشتیبان</h2>
+    {% if backups %}
+    <table class="data-table"><thead><tr><th>نام فایل</th><th>حجم</th><th>عملیات</th></tr></thead><tbody>
+    {% for b in backups %}
+    <tr><td><code>{{ b.name }}</code></td><td>{{ b.size_kb }} KB</td><td>
+        <a class="btn btn-secondary" href="/backup/{{ b.name }}/download">دریافت</a>
+        <form method="post" action="/backup/{{ b.name }}/delete" style="display:inline" onsubmit="return confirm('این بکاپ حذف شود؟')">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-danger">حذف</button>
+        </form>
+    </td></tr>
+    {% endfor %}
+    </tbody></table>
+    {% else %}<p class="muted-text">هنوز بکاپی ساخته نشده است.</p>{% endif %}
+</div>
+{% endblock %}

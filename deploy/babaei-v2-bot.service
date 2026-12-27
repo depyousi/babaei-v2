@@ -1,0 +1,29 @@
+[Unit]
+Description=Babaei Telegram Bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=babaei-v2
+Group=babaei-v2
+WorkingDirectory=/opt/babaei-v2
+EnvironmentFile=/etc/babaei-v2/babaei.env
+ExecStart=/opt/babaei-v2/.venv/bin/python /opt/babaei-v2/main.py
+Restart=on-failure
+RestartSec=5
+StateDirectory=babaei-v2
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/babaei-v2 /etc/babaei-v2
+
+[Install]
+WantedBy=multi-user.target

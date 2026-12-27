@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}تبلیغات فروشگاه{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>تبلیغات فروشگاه</h1>
+    <p class="page-sub">تبلیغات این بخش متعلق به مدیر همین فروشگاه است و می‌تواند در ربات، پنل وب یا هر دو نمایش داده شود. تبلیغات سراسری مالک ببعی از Owner Center دریافت می‌شوند.</p>
+</div>
+<div class="panel-card">
+    <h2 class="panel-title">ثبت تبلیغ جدید</h2>
+    <form method="post" action="/ads/add" class="form-grid">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <label>عنوان<input type="text" name="title" maxlength="80" required></label>
+        <label>لینک HTTPS<input type="url" name="target_url" placeholder="https://example.com" required></label>
+        <label class="full-width">متن تبلیغ<textarea name="body" maxlength="300" rows="3" required></textarea></label>
+        <label>محل نمایش<select name="placement"><option value="both">ربات و پنل وب</option><option value="bot">فقط ربات</option><option value="web">فقط پنل وب</option></select></label>
+        <div class="form-actions"><button type="submit" class="btn btn-primary">ثبت تبلیغ</button></div>
+    </form>
+</div>
+<div class="panel-card">
+    <h2 class="panel-title">تبلیغات فروشگاه</h2>
+    {% if store_ads %}
+    <table class="data-table"><thead><tr><th>عنوان</th><th>محل نمایش</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+    {% for ad in store_ads %}
+    <tr><td><strong>{{ ad.title }}</strong><br><span class="muted-text">{{ ad.body }}</span></td>
+        <td>{{ {'both':'ربات و وب','bot':'ربات','web':'پنل وب'}.get(ad.placement, ad.placement) }}</td>
+        <td>{% if ad.enabled %}<span class="status-pill status-active">فعال</span>{% else %}<span class="status-pill status-inactive">غیرفعال</span>{% endif %}</td>
+        <td class="table-actions">
+            <form method="post" action="/ads/{{ ad.id }}/toggle"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="btn btn-secondary" type="submit">تغییر وضعیت</button></form>
+            <form method="post" action="/ads/{{ ad.id }}/delete" onsubmit="return confirm('تبلیغ حذف شود؟')"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="btn btn-danger" type="submit">حذف</button></form>
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody></table>
+    {% else %}<p class="muted-text">هنوز تبلیغی ثبت نشده است.</p>{% endif %}
+</div>
+{% endblock %}

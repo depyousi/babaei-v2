@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}مدیریت پنل‌ها{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h1>مدیریت پنل‌های اتصال</h1>
+    <p class="page-sub">اتصال‌های Sanaei و Nexora که برای این نصب تعریف شده‌اند.</p>
+</div>
+{% if config_error %}
+<div class="toast toast-error">{{ config_error }}</div>
+{% endif %}
+<div class="panel-card">
+    <h2 class="panel-title">پنل‌های پیکربندی‌شده</h2>
+    {% if panels %}
+    <table class="data-table">
+        <thead><tr><th>کلید</th><th>نوع</th><th>آدرس</th><th>تنظیمات</th><th>نقش پیش‌فرض</th></tr></thead>
+        <tbody>
+        {% for panel in panels %}
+            <tr>
+                <td><code>{{ panel.key }}</code></td>
+                <td>{{ panel.type|upper }}</td>
+                <td dir="ltr">{{ panel.base_url }}{{ panel.base_path }}</td>
+                <td>
+                    {% if panel.type == 'nexora' %}Template: {{ panel.template_id if panel.template_id is not none else '—' }}{% endif %}
+                    {% if panel.type == 'sanaei' %}Inboundها: {{ panel.inbound_count }}{% endif %}
+                    {% if panel.has_subscription_url %}<br>Subscription URL: تنظیم شده{% endif %}
+                </td>
+                <td>{% if panel.key == default_panel %}پیش‌فرض{% else %}—{% endif %}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="muted-text">هنوز پنلی پیکربندی نشده است.</p>
+    {% endif %}
+</div>
+<div class="panel-card">
+    <h2 class="panel-title">امنیت تنظیمات اتصال</h2>
+    <p>توکن‌های API در این صفحه نمایش داده نمی‌شوند. پیکربندی اتصال‌ها در فایل محیطی خصوصی سرور نگهداری می‌شود و هر پنل با کلید مستقل خود انتخاب می‌شود.</p>
+    <p class="muted-text">در نسخه نهایی، ویرایش پنل‌ها از مسیر مدیریتی امن و با ثبت تغییرات انجام خواهد شد.</p>
+</div>
+{% endblock %}
