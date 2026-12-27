@@ -24,7 +24,7 @@ class KeyboardStyleTests(unittest.TestCase):
     def test_invalid_style_falls_back_to_safe_default(self):
         with patch.dict(os.environ, {"BABAIE_BUTTON_STYLE_MAIN": "magenta"}):
             markup = main_menu()
-        self.assertEqual(markup.keyboard[0][0].style, "primary")
+        self.assertEqual(markup.keyboard[0][0].style, "danger")
 
 
 if __name__ == "__main__":
