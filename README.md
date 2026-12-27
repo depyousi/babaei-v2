@@ -1,15 +1,15 @@
 # Babaei V2
 
-A clean public distribution of the Babaei Telegram bot and web panel, with multi-panel adapters for Sanaei and Nexora and a separate privacy-preserving Owner Center.
+Public source distribution for the Babaei Telegram bot and web panel. The project is designed to support Sanaei and Nexora panel adapters and a separate privacy-preserving Owner Center.
 
-## Download
+## Repository status
 
-The complete source package is provided in the repository under `dist/`. Download the archive and verify it with the accompanying SHA-256 file before extracting.
+This repository is being prepared. The full source tree and a verified release archive have not yet been uploaded here. Do not treat this repository as installable yet.
 
-## Installation
+## Clean-install and security policy
 
-Review `README.md` inside the source package for prerequisites, installation, TLS, configuration, migration, and security notes. Never reuse private backups, `.env` files, databases, certificates, tokens, or customer data in a public repository.
+The public distribution must not contain production databases, customer records, `.env` files, API tokens, passwords, private backups, certificates, or private server configuration. Configure credentials separately during installation. Never run an unreviewed installer on a production server.
 
-## Safety
+## Deployment
 
-This public package is a clean installation distribution. It does not contain production customer data or live credentials. Do not run its installer on a production server until you have reviewed the documentation and prepared a separate backup.
+Deployment instructions will be added with the source release. The existing production VPS is not part of this repository preparation and must remain unchanged until a separate migration plan and fresh backup are approved.
