@@ -952,7 +952,8 @@ async def settings_panel_page(request: Request):
     panels = []
     config_error = None
     try:
-        raw = os.getenv("PANELS_JSON", "[]")
+        panel_env = env_get_all()
+        raw = panel_env.get("PANELS_JSON", "[]")
         parsed = json.loads(raw)
         if not isinstance(parsed, list):
             raise ValueError("PANELS_JSON must be a JSON list")
@@ -975,7 +976,7 @@ async def settings_panel_page(request: Request):
     return templates.TemplateResponse(
         "settings_panel.html",
         {"request": request, "panels": panels,
-         "default_panel": os.getenv("DEFAULT_PANEL", ""),
+         "default_panel": panel_env.get("DEFAULT_PANEL", ""),
          "config_error": config_error},
     )
 
