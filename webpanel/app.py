@@ -156,10 +156,22 @@ def env_set_many(updates: dict[str, str]) -> None:
     os.replace(temp_path, ENV_PATH)
 
 
+def enable_bot() -> None:
+    """Enable only the dedicated bot unit after its first-run configuration is complete."""
+    import subprocess
+    result = subprocess.run(
+        ["sudo", "-n", "/usr/bin/systemctl", "enable", "babaei-v2-bot.service"],
+        check=False, timeout=20, capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        raise RuntimeError("The bot service could not be enabled")
+
+
 def restart_bot() -> bool:
-    """Restart only the dedicated bot unit through a narrowly scoped sudo rule."""
+    """Enable and restart only the dedicated bot unit."""
     import subprocess
     try:
+        enable_bot()
         result = subprocess.run(
             ["sudo", "-n", "/usr/bin/systemctl", "restart", "babaei-v2-bot.service"],
             check=False, timeout=20, capture_output=True, text=True,
@@ -558,6 +570,8 @@ async def bot_control(action: str, request: Request):
             return RedirectResponse("/?err=ابتدا تنظیمات ربات و حداقل یک پنل اتصال را کامل کنید", status_code=303)
     import subprocess
     try:
+        if action in ("start", "restart"):
+            enable_bot()
         result = subprocess.run(
             ["sudo", "-n", "/usr/bin/systemctl", action, "babaei-v2-bot.service"],
             check=False, timeout=20, capture_output=True, text=True,
@@ -1127,7 +1141,7 @@ async def settings_bot_page(request: Request):
     return templates.TemplateResponse(
         "settings_bot.html",
         {"request": request, "bot_token_set": bool(env.get("BOT_TOKEN") and env.get("BOT_TOKEN") != "SETUP_REQUIRED"),
-         "admin_ids": env.get("ADMIN_IDS", ""), "support": env.get("SUPPORT", ""),
+         "admin_ids": env.get("ADMIN_IDS", ""), "support": "" if env.get("SUPPORT") == "@SETUP_REQUIRED" else env.get("SUPPORT", ""),
          "button_styles": button_styles},
     )
 
@@ -1159,9 +1173,13 @@ async def settings_bot_save(
     if not support.strip():
         return RedirectResponse("/settings/bot?err=راه ارتباط با پشتیبانی الزامی است", status_code=303)
     updates = {"ADMIN_IDS": admin_ids, "SUPPORT": support.strip(), **selected_styles}
+    admin_ids_clean = [part.strip() for part in admin_ids.split(",") if part.strip()]
+    if not admin_ids_clean or any(not part.isdigit() or int(part) <= 0 for part in admin_ids_clean):
+        return RedirectResponse("/settings/bot?err=حداقل یک آیدی عددی معتبر برای ادمین وارد کنید", status_code=303)
+    updates["ADMIN_IDS"] = ",".join(admin_ids_clean)
     if bot_token.strip():
-        if bot_token.strip() == "SETUP_REQUIRED":
-            return RedirectResponse("/settings/bot?err=توکن واقعی ربات را وارد کنید", status_code=303)
+        if not re.fullmatch(r"\\d+:[A-Za-z0-9_-]{30,}", bot_token.strip()):
+            return RedirectResponse("/settings/bot?err=فرمت توکن ربات تلگرام معتبر نیست", status_code=303)
         updates["BOT_TOKEN"] = bot_token.strip()
     env_set_many(updates)
     try:
