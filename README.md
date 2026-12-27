@@ -77,19 +77,21 @@ proxy. It refuses to overwrite an existing `/opt/babaei-v2` installation or data
 ```bash
 sudo apt-get update && sudo apt-get install -y git && \
   git clone https://github.com/depyousi/babaei-v2.git babaei && \
-  cd babaei && sudo bash install.sh
+  cd babaei && sudo bash install.sh --host shop.example.com
 ```
 
-The installer interactively asks for Telegram credentials, panel
-connections, the initial web administrator and the public host. It leaves the
-existing firewall configuration unchanged by default, which avoids blocking
-other services already running on the VPS. Configure firewall rules separately
-after reviewing every required port.
+The installer automatically detects the VPS public IPv4 address (or accepts
+an explicit domain/IP with `--host`) and asks in the terminal only for the web
+administrator username and password. After login, complete the Telegram bot
+token, support contact, admin IDs, panel connections and optional integrations
+from the Persian web administration panel. The bot service stays stopped until
+the required bot and panel settings have been saved. The installer leaves the
+existing firewall configuration unchanged by default.
 
 For an intentional import of an existing SQLite database:
 
 ```bash
-sudo bash install.sh --restore-db /absolute/path/to/backup.sqlite3
+sudo bash install.sh --host shop.example.com --restore-db /absolute/path/to/backup.sqlite3
 ```
 
 The installer checks SQLite integrity before import. It does not import a `.env`
