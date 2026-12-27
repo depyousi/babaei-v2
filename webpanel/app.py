@@ -88,6 +88,16 @@ async def csrf_protection(request: Request, call_next):
     if request.method == "POST":
         session_cookie = request.cookies.get("session")
         if session_cookie and check_session(request):
+            # Read and replay the body before passing the request downstream.
+            # BaseHTTPMiddleware creates a second Request for the endpoint; without
+            # replaying the ASGI receive stream, form fields consumed here disappear
+            # and FastAPI reports every required Form(...) field as missing (422).
+            body = await request.body()
+
+            async def replay_body():
+                return {"type": "http.request", "body": body, "more_body": False}
+
+            request._receive = replay_body
             form = await request.form()
             supplied = request.headers.get("x-csrf-token") or str(form.get("_csrf", ""))
             expected = str(SESSIONS[session_cookie]["csrf"])
