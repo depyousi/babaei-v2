@@ -220,7 +220,8 @@ bash "$SOURCE_DIR/scripts/install_caddy_site.sh" babaei-v2 "$CADDY_SITE_TMP"
 rm -f "$CADDY_SITE_TMP"
 
 if [[ "$SKIP_FIREWALL" != "true" ]]; then
-  echo "WARNING: enabling UFW may block existing services on ports other than SSH/80/443." >&2\n  echo "Review all existing service ports before using --configure-firewall." >&2
+  echo "WARNING: enabling UFW may block existing services on ports other than SSH/80/443." >&2
+  echo "Review all existing service ports before using --configure-firewall." >&2
   SSH_PORT="$(sshd -T 2>/dev/null | awk '$1 == "port" {print $2; exit}' || true)"
   if [[ "$SSH_PORT" =~ ^[0-9]+$ ]]; then
     ufw allow "$SSH_PORT/tcp"
@@ -264,4 +265,5 @@ echo "Bot service: systemctl status babaei-v2-bot.service"
 echo "Web service: systemctl status babaei-v2-web.service"
 echo "Private configuration: $ENV_FILE"
 echo "Database: $STATE_DIR/babaei-v2.sqlite3"
-echo "The database is private and is not stored in the GitHub repository."\necho "Existing firewall rules were left unchanged by default."
+echo "The database is private and is not stored in the GitHub repository."
+echo "Existing firewall rules were left unchanged by default."
