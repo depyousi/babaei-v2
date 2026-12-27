@@ -1004,6 +1004,8 @@ async def settings_panel_save(
         panels = json.loads(env.get("PANELS_JSON", "[]") or "[]")
         if not isinstance(panels, list):
             raise ValueError
+        if not panels and env.get("DEFAULT_PANEL") == "default" and panel_key.strip() != "default":
+            return RedirectResponse("/settings/panel?err=برای بازیابی دیتابیس قدیمی، کلید اولین پنل باید default باشد", status_code=303)
         existing = next((p for p in panels if isinstance(p, dict) and p.get("key") == panel_key.strip()), None)
         token = api_token.strip() or (str(existing.get("api_token", "")) if existing else "")
         if not token:
