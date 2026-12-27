@@ -1,6 +1,7 @@
 from __future__ import annotations
 import asyncio
 import json
+import logging
 import html
 import os
 import re
@@ -190,8 +191,9 @@ def restart_bot() -> bool:
         if result.returncode != 0:
             raise RuntimeError("The bot service could not be restarted")
         return True
-    except Exception as exc:
-        raise RuntimeError("The bot service could not be restarted") from exc
+    except Exception:
+        logging.getLogger(__name__).exception("Could not enable/restart babaei-v2-bot.service")
+        return False
 
 
 async def db():
