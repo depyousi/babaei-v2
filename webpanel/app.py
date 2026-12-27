@@ -980,6 +980,38 @@ async def settings_panel_page(request: Request):
     )
 
 
+@app.post("/settings/panel/test/{panel_key}")
+async def settings_panel_test(panel_key: str, request: Request):
+    if not check_session(request):
+        return RedirectResponse("/login", status_code=303)
+    if not re.fullmatch(r"[a-z0-9_-]{1,16}", panel_key):
+        return RedirectResponse("/settings/panel?err=کلید پنل نامعتبر است", status_code=303)
+
+    registry = None
+    try:
+        from services.panel_manager import build_panel_registry
+        env = env_get_all()
+        proxy_url = env.get("PANEL_PROXY_URL", "").strip()
+        if not proxy_url and env.get("PROXY_HOST") and env.get("PROXY_PORT"):
+            proxy_url = f"socks5://{env['PROXY_HOST']}:{env['PROXY_PORT']}"
+        registry = build_panel_registry(environ=env, proxy_url=proxy_url)
+        adapter = registry.get(panel_key)
+        # A read-only lookup validates DNS, TLS, authentication and the panel API.
+        await adapter.get_client("babaei_connection_check_" + secrets.token_hex(8))
+        return RedirectResponse(
+            f"/settings/panel?ok=اتصال پنل {panel_key} برقرار است",
+            status_code=303,
+        )
+    except Exception:
+        return RedirectResponse(
+            f"/settings/panel?err=اتصال پنل {panel_key} ناموفق بود؛ آدرس، توکن و دسترسی API را بررسی کنید",
+            status_code=303,
+        )
+    finally:
+        if registry is not None:
+            await registry.close()
+
+
 @app.get("/settings/bot", response_class=HTMLResponse)
 async def settings_bot_page(request: Request):
     if not check_session(request):
