@@ -219,7 +219,8 @@ fi
 bash "$SOURCE_DIR/scripts/install_caddy_site.sh" babaei-v2 "$CADDY_SITE_TMP"
 rm -f "$CADDY_SITE_TMP"
 
-if [[ "$SKIP_FIREWALL" != "true" ]]; then\n  echo "WARNING: enabling UFW may block existing services on ports other than SSH/80/443." >&2\n  echo "Review all existing service ports before using --configure-firewall." >&2
+if [[ "$SKIP_FIREWALL" != "true" ]]; then
+  echo "WARNING: enabling UFW may block existing services on ports other than SSH/80/443." >&2\n  echo "Review all existing service ports before using --configure-firewall." >&2
   SSH_PORT="$(sshd -T 2>/dev/null | awk '$1 == "port" {print $2; exit}' || true)"
   if [[ "$SSH_PORT" =~ ^[0-9]+$ ]]; then
     ufw allow "$SSH_PORT/tcp"
