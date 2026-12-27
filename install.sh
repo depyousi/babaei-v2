@@ -7,14 +7,14 @@ ETC_DIR="/etc/babaei-v2"
 ENV_FILE="$ETC_DIR/babaei.env"
 PUBLIC_HOST=""
 RESTORE_DB=""
-SKIP_FIREWALL="false"
+SKIP_FIREWALL="true"
 
 usage() {
   cat <<'EOF'
 Babaei installer
 
 Usage:
-  sudo bash install.sh [--host DOMAIN_OR_IP] [--restore-db /path/to/backup.sqlite3] [--skip-firewall]
+  sudo bash install.sh [--host DOMAIN_OR_IP] [--restore-db /path/to/backup.sqlite3] [--configure-firewall]
 
 Run this script from the root of a clean Babaei source checkout.
 The installer creates a separate /opt/babaei-v2 installation and never modifies
@@ -26,7 +26,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --host) PUBLIC_HOST="${2:-}"; shift 2 ;;
     --restore-db) RESTORE_DB="${2:-}"; shift 2 ;;
-    --skip-firewall) SKIP_FIREWALL="true"; shift ;;
+    --configure-firewall) SKIP_FIREWALL="false"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown argument: $1"; usage; exit 2 ;;
   esac
@@ -219,7 +219,7 @@ fi
 bash "$SOURCE_DIR/scripts/install_caddy_site.sh" babaei-v2 "$CADDY_SITE_TMP"
 rm -f "$CADDY_SITE_TMP"
 
-if [[ "$SKIP_FIREWALL" != "true" ]]; then
+if [[ "$SKIP_FIREWALL" != "true" ]]; then\n  echo "WARNING: enabling UFW may block existing services on ports other than SSH/80/443." >&2\n  echo "Review all existing service ports before using --configure-firewall." >&2
   SSH_PORT="$(sshd -T 2>/dev/null | awk '$1 == "port" {print $2; exit}' || true)"
   if [[ "$SSH_PORT" =~ ^[0-9]+$ ]]; then
     ufw allow "$SSH_PORT/tcp"
@@ -263,4 +263,4 @@ echo "Bot service: systemctl status babaei-v2-bot.service"
 echo "Web service: systemctl status babaei-v2-web.service"
 echo "Private configuration: $ENV_FILE"
 echo "Database: $STATE_DIR/babaei-v2.sqlite3"
-echo "The database is private and is not stored in the GitHub repository."
+echo "The database is private and is not stored in the GitHub repository."\necho "Existing firewall rules were left unchanged by default."
