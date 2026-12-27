@@ -30,6 +30,10 @@
                         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                         <button type="submit" class="btn btn-secondary">تست اتصال</button>
                     </form>
+                    <form method="post" action="/settings/panel/delete/{{ panel.key }}" class="inline-form" onsubmit="return confirm('این پنل حذف شود؟ اگر در سفارش‌ها یا بسته‌ها استفاده شده باشد حذف نخواهد شد.');">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-reject">حذف پنل</button>
+                    </form>
                 </td>
             </tr>
         {% endfor %}
