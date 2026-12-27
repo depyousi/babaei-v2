@@ -365,6 +365,14 @@ async def dashboard(request: Request):
         await conn.close()
 
     bot_status = "running" if _service_is_active("babaei-v2-bot.service") else "stopped"
+    setup_env = env_get_all()
+    try:
+        setup_panels = json.loads(setup_env.get("PANELS_JSON", "[]") or "[]")
+    except Exception:
+        setup_panels = []
+    setup_bot_ready = bool(setup_env.get("BOT_TOKEN") and setup_env.get("BOT_TOKEN") != "SETUP_REQUIRED")
+    setup_support_ready = bool(setup_env.get("SUPPORT") and setup_env.get("SUPPORT") != "@SETUP_REQUIRED")
+    setup_ready = setup_bot_ready and setup_support_ready and bool(setup_env.get("ADMIN_IDS")) and bool(setup_panels)
 
     return templates.TemplateResponse(
         "dashboard.html",
@@ -377,6 +385,10 @@ async def dashboard(request: Request):
             "pending_count": pending_count,
             "total_wallet": total_wallet,
             "bot_status": bot_status,
+            "setup_ready": setup_ready,
+            "setup_bot_ready": setup_bot_ready,
+            "setup_support_ready": setup_support_ready,
+            "setup_panels_ready": bool(setup_panels),
         },
     )
 
