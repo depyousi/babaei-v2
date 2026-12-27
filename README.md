@@ -123,7 +123,7 @@ Ubuntu install/migration rehearsal is still required before production release.
   certificates are excluded by `.gitignore`.
 - The installer creates `/etc/babaei-v2/babaei.env` with restrictive permissions and
   stores the SQLite database under `/var/lib/babaei-v2`.
-- Bot and web services run as the unprivileged `babaei` user and bind the web app
+- Bot and web services run as the dedicated unprivileged `babaei-v2` user and bind the web app
   only to `127.0.0.1`; Caddy is the public entry point.
 - The web process receives narrowly scoped permission to start, stop or restart
   only `babaei-v2-bot.service`.
