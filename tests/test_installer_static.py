@@ -1,0 +1,25 @@
+"""Static safety checks for installer behavior that bash -n cannot detect."""
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).parents[1]
+
+
+class InstallerStaticTests(unittest.TestCase):
+    def test_installer_help_exits_without_installing(self):
+        result = subprocess.run(
+            ["bash", str(ROOT / "install.sh"), "--help"],
+            cwd=ROOT, capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Usage:", result.stdout)
+
+    def test_installer_has_no_escaped_newline_shell_tokens(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertNotIn('>&2\\n  echo', source)
+        self.assertNotIn('repository."\\necho', source)
+
+
+if __name__ == "__main__":
+    unittest.main()
