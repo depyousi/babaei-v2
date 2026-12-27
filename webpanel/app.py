@@ -1275,9 +1275,12 @@ async def settings_channel_page(request: Request):
 async def settings_channel_save(request: Request, channel_id: str = Form(""), channel_invite: str = Form("")):
     if not check_session(request):
         return RedirectResponse("/login", status_code=303)
-    env_set_many({"REQUIRED_CHANNEL_ID": channel_id or "0", "REQUIRED_CHANNEL_INVITE": channel_invite})
+    channel_id = channel_id.strip()
+    if channel_id and not re.fullmatch(r"-?\\d+", channel_id):
+        return RedirectResponse("/settings/channel?err=آیدی کانال باید عددی باشد", status_code=303)
+    env_set_many({"REQUIRED_CHANNEL_ID": channel_id or "0", "REQUIRED_CHANNEL_INVITE": channel_invite.strip()})
     restart_bot()
-    return RedirectResponse("/settings/channel?ok=ذخیره و ری‌استارت شد", status_code=303)
+    return RedirectResponse("/settings/channel?ok=ذخیره شد", status_code=303)
 
 
 @app.post("/settings/channel/disable")
