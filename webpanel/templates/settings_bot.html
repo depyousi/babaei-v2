@@ -15,6 +15,10 @@
             <input type="password" name="bot_token" value="" autocomplete="new-password" placeholder="{% if bot_token_set %}توکن فعلی ثبت شده؛ برای تغییر، توکن جدید را وارد کنید{% else %}توکن بات را وارد کنید{% endif %}">
         </div>
         <div class="field">
+            <label>راه ارتباط با پشتیبانی (آیدی یا لینک)</label>
+            <input type="text" name="support" value="{{ support }}" placeholder="@support یا https://t.me/support" required>
+        </div>
+        <div class="field">
             <label>آیدی عددی ادمین‌ها (با , جدا کنید)</label>
             <input type="text" name="admin_ids" value="{{ admin_ids }}" placeholder="123456789,987654321" required>
         </div>
