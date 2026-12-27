@@ -76,6 +76,8 @@ def main() -> None:
         "PROXY_PORT": "",
         "OWNER_CENTER_URL": "",
         "OWNER_CENTER_TOKEN": "",
+        "OWNER_CENTER_INSTALLATION_ROLE": "customer",
+        "OWNER_CENTER_ADS_ENABLED": "0",
         "BABAIE_BUTTON_STYLE_MAIN": "danger",
         "BABAIE_BUTTON_STYLE_ACTION": "danger",
         "BABAIE_BUTTON_STYLE_SUCCESS": "success",
