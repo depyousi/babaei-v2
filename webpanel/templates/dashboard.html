@@ -9,11 +9,10 @@
 {% if not setup_ready %}
 <div class="panel-card">
     <h2 class="panel-title">🐑 راه‌اندازی اولیه ببعی</h2>
-    <p class="muted-text">برای فعال شدن ربات، این سه مرحله را تکمیل کنید:</p>
+    <p class="muted-text">برای فعال شدن ربات، این دو مرحله را تکمیل کنید:</p>
     <ul>
         <li>{% if setup_bot_ready %}✅{% else %}⬜{% endif %} <a href="/settings/bot">ثبت توکن ربات، پشتیبانی و آیدی ادمین‌ها</a></li>
         <li>{% if setup_panels_ready %}✅{% else %}⬜{% endif %} <a href="/settings/panel">افزودن و تست اتصال پنل</a></li>
-        <li>{% if setup_support_ready %}✅{% else %}⬜{% endif %} راه ارتباط با پشتیبانی</li>
     </ul>
     <p class="muted-text">تا پایان تنظیمات، سرویس ربات عمداً اجرا نمی‌شود.</p>
 </div>
