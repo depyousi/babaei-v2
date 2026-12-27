@@ -9,8 +9,8 @@ be preserved. When importing an old database, the panel that currently owns thos
 clients must be configured with key `default`.
 
 The migration is idempotent and transactional. It has been exercised against
-synthetic legacy schemas in this repository; a fresh backup and a dry-run against a
-copy of the actual production database are still required before any cutover.
+synthetic legacy schemas and against a copy of the supplied legacy database. Always
+take a fresh backup before any production cutover.
 
 `migration_002_ads.py` creates isolated store-advertisement and Owner Center ad-cache
 tables; it does not touch customer or payment rows.
