@@ -1081,8 +1081,9 @@ async def settings_bot_page(request: Request):
     }
     return templates.TemplateResponse(
         "settings_bot.html",
-        {"request": request, "bot_token_set": bool(env.get("BOT_TOKEN")),
-         "admin_ids": env.get("ADMIN_IDS", ""), "button_styles": button_styles},
+        {"request": request, "bot_token_set": bool(env.get("BOT_TOKEN") and env.get("BOT_TOKEN") != "SETUP_REQUIRED"),
+         "admin_ids": env.get("ADMIN_IDS", ""), "support": env.get("SUPPORT", ""),
+         "button_styles": button_styles},
     )
 
 
@@ -1090,6 +1091,7 @@ async def settings_bot_page(request: Request):
 async def settings_bot_save(
     request: Request,
     bot_token: str = Form(""),
+    support: str = Form(...),
     admin_ids: str = Form(...),
     style_main: str = Form("primary"),
     style_action: str = Form("primary"),
@@ -1109,8 +1111,12 @@ async def settings_bot_save(
     }
     if any(value not in allowed_styles for value in selected_styles.values()):
         return RedirectResponse("/settings/bot?err=رنگ انتخاب‌شده معتبر نیست", status_code=303)
-    updates = {"ADMIN_IDS": admin_ids, **selected_styles}
+    if not support.strip():
+        return RedirectResponse("/settings/bot?err=راه ارتباط با پشتیبانی الزامی است", status_code=303)
+    updates = {"ADMIN_IDS": admin_ids, "SUPPORT": support.strip(), **selected_styles}
     if bot_token.strip():
+        if bot_token.strip() == "SETUP_REQUIRED":
+            return RedirectResponse("/settings/bot?err=توکن واقعی ربات را وارد کنید", status_code=303)
         updates["BOT_TOKEN"] = bot_token.strip()
     env_set_many(updates)
     if not restart_bot():
