@@ -1181,7 +1181,7 @@ async def settings_bot_page(request: Request):
     if not check_session(request):
         return RedirectResponse("/login", status_code=303)
     env = env_get_all()
-    style_defaults = {"MAIN": "primary", "ACTION": "primary", "SUCCESS": "success",
+    style_defaults = {"MAIN": "danger", "ACTION": "danger", "SUCCESS": "success",
                       "DANGER": "danger", "NEUTRAL": "primary"}
     button_styles = {
         key: env.get("BABAIE_BUTTON_STYLE_" + key, default)
@@ -1201,8 +1201,8 @@ async def settings_bot_save(
     bot_token: str = Form(""),
     support: str = Form(...),
     admin_ids: str = Form(...),
-    style_main: str = Form("primary"),
-    style_action: str = Form("primary"),
+    style_main: str = Form("danger"),
+    style_action: str = Form("danger"),
     style_success: str = Form("success"),
     style_danger: str = Form("danger"),
     style_neutral: str = Form("primary"),
