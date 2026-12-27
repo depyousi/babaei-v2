@@ -19,6 +19,21 @@ def _int_list(raw: str) -> List[int]:
     return [int(x.strip()) for x in raw.split(",") if x.strip().lstrip("-").isdigit()]
 
 
+def _parse_cards(raw: str) -> List[Tuple[str, str]]:
+    """Parse optional payment cards in NUMBER:NAME, NUMBER:NAME format."""
+    cards: List[Tuple[str, str]] = []
+    for item in raw.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        number, separator, name = item.partition(":")
+        number = number.strip()
+        name = name.strip() if separator else ""
+        if number:
+            cards.append((number, name))
+    return cards
+
+
 @dataclass
 class Config:
     bot_token: str = field(default_factory=lambda: os.environ["BOT_TOKEN"])
