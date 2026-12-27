@@ -7,8 +7,9 @@ manage more than one Sanaei/3x-ui or Nexora panel from a single installation.
 > **Status:** development build. The source now includes the multi-panel adapter
 > layer, panel-aware data migrations, private installer/updaters, aggregate-only
 > Owner Center, scoped advertising and persistent FSM storage. The full dependency
-> suite and a clean Ubuntu install/migration rehearsal must still pass before a
-> production release is declared.
+> suite and a migration rehearsal against a copy of the supplied legacy database have
+> passed. A clean Ubuntu installation and live-panel adapter tests are still required
+> before a production release is declared.
 
 ## Current design
 
