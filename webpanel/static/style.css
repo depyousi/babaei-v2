@@ -552,6 +552,7 @@ code {
     color: var(--text-muted);
     margin-bottom: 6px;
 }
+.inline-form { display: inline-flex; margin-inline-start: 6px; vertical-align: middle; }
 .panel-card form { margin-bottom: 0; }
 .panel-card > form:not(:last-child) { margin-bottom: 4px; }
 
