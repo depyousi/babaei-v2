@@ -80,7 +80,10 @@ sudo apt-get update && sudo apt-get install -y git && \
 ```
 
 The installer interactively asks for Telegram credentials, panel
-connections, the initial web administrator and the public host.
+connections, the initial web administrator and the public host. It leaves the
+existing firewall configuration unchanged by default, which avoids blocking
+other services already running on the VPS. Configure firewall rules separately
+after reviewing every required port.
 
 For an intentional import of an existing SQLite database:
 
@@ -113,8 +116,8 @@ bash -n install.sh
 ```
 
 Adapter tests use a fake transport and do not call a real VPN panel. Database
-migration tests use synthetic legacy schemas. GitHub Actions installs the pinned
-application dependencies, runs the test suite and import smoke checks. A clean
+migration tests use synthetic legacy schemas. The GitHub Actions CI workflow installs the pinned
+application dependencies, runs the test suite, compile checks and shell syntax checks. A clean
 Ubuntu install/migration rehearsal is still required before production release.
 
 ## Private data and security
