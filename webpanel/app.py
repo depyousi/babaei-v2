@@ -178,13 +178,26 @@ async def db():
 
 
 def _telegram_proxy() -> str | None:
-    if cfg.proxy_enabled:
-        return f"socks5://{cfg.proxy_host}:{cfg.proxy_port}"
-    return None
+    direct = env_get("TELEGRAM_PROXY_URL", "").strip()
+    if direct:
+        return direct
+    host = env_get("PROXY_HOST", cfg.proxy_host).strip()
+    port = env_get("PROXY_PORT", cfg.proxy_port).strip()
+    return f"socks5://{host}:{port}" if host and port else None
+
+
+def _telegram_bot_token() -> str:
+    return env_get("BOT_TOKEN", cfg.bot_token).strip()
+
+
+def _telegram_admin_ids() -> list[int]:
+    raw = env_get("ADMIN_IDS", "")
+    return [int(value.strip()) for value in raw.split(",")
+            if value.strip().lstrip("-").isdigit()]
 
 
 async def send_telegram_message(chat_id: int, text: str) -> bool:
-    url = f"https://api.telegram.org/bot{cfg.bot_token}/sendMessage"
+    url = f"https://api.telegram.org/bot{_telegram_bot_token()}/sendMessage"
     payload = {"chat_id": chat_id, "text": text, "parse_mode": "HTML"}
     try:
         async with httpx.AsyncClient(proxy=_telegram_proxy(), timeout=15) as client:
@@ -195,7 +208,7 @@ async def send_telegram_message(chat_id: int, text: str) -> bool:
 
 
 async def send_telegram_photo(chat_id: int, photo_bytes: bytes, caption: str = "") -> None:
-    url = f"https://api.telegram.org/bot{cfg.bot_token}/sendPhoto"
+    url = f"https://api.telegram.org/bot{_telegram_bot_token()}/sendPhoto"
     files = {"photo": ("qr.png", photo_bytes, "image/png")}
     data = {"chat_id": str(chat_id)}
     if caption:
@@ -208,9 +221,10 @@ async def send_telegram_photo(chat_id: int, photo_bytes: bytes, caption: str = "
 
 
 async def send_log(text: str) -> None:
-    if not cfg.log_channel_id:
+    channel_id = int(env_get("LOG_CHANNEL_ID", str(cfg.log_channel_id or 0)) or 0)
+    if not channel_id:
         return
-    await send_telegram_message(cfg.log_channel_id, text)
+    await send_telegram_message(channel_id, text)
 
 
 async def get_setting(conn: aiosqlite.Connection, key: str, default: str = "") -> str:
@@ -613,7 +627,7 @@ async def payment_receipt(payment_id: int, request: Request):
 
     async with httpx.AsyncClient(proxy=_telegram_proxy(), timeout=20) as client:
         get_file_resp = await client.get(
-            f"https://api.telegram.org/bot{cfg.bot_token}/getFile",
+            f"https://api.telegram.org/bot{_telegram_bot_token()}/getFile",
             params={"file_id": file_id},
         )
         get_file_data = get_file_resp.json()
@@ -622,7 +636,7 @@ async def payment_receipt(payment_id: int, request: Request):
 
         file_path = get_file_data["result"]["file_path"]
         file_resp = await client.get(
-            f"https://api.telegram.org/file/bot{cfg.bot_token}/{file_path}"
+            f"https://api.telegram.org/file/bot{_telegram_bot_token()}/{file_path}"
         )
 
     content_type = file_resp.headers.get("content-type", "image/jpeg")
@@ -765,7 +779,7 @@ async def approve_payment(payment_id: int, request: Request):
                 await conn.commit()
             except Exception:
                 logger.exception("Panel renewal succeeded but web-panel order log failed")
-                for admin_id in cfg.admin_ids:
+                for admin_id in _telegram_admin_ids():
                     try:
                         await send_telegram_message(admin_id, "⚠️ تمدید در پنل انجام شد اما ثبت سفارش در دیتابیس خطا داشت.")
                     except Exception:
@@ -1079,8 +1093,12 @@ async def settings_panel_test(panel_key: str, request: Request):
             proxy_url = f"socks5://{env['PROXY_HOST']}:{env['PROXY_PORT']}"
         registry = build_panel_registry(environ=env, proxy_url=proxy_url)
         adapter = registry.get(panel_key)
-        # A read-only lookup validates DNS, TLS, authentication and the panel API.
-        await adapter.get_client("babaei_connection_check_" + secrets.token_hex(8))
+        # Use a harmless documented list/status endpoint; never create or modify clients.
+        if adapter.config.name == "sanaei":
+            path = f"{adapter.config.base_path.strip('/')}/panel/api/server/status".lstrip("/")
+            await adapter.transport.request("GET", path)
+        else:
+            await adapter.transport.request("GET", adapter._path("users"), params={"limit": 1})
         return RedirectResponse(
             f"/settings/panel?ok=اتصال پنل {panel_key} برقرار است",
             status_code=303,
