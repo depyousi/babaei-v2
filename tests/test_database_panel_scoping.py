@@ -4,6 +4,7 @@ import importlib
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 
@@ -50,8 +51,20 @@ class DatabasePanelScopingTests(unittest.TestCase):
                         (7, "Owner ad", "Central text", "https://owner.example", "both"),
                     )
                     await ads_db.commit()
-                ads = await database.get_active_ads("bot", limit=2)
-                self.assertEqual([ad["source"] for ad in ads], ["owner", "store"])
+                with patch.dict(os.environ, {
+                    "OWNER_CENTER_INSTALLATION_ROLE": "customer",
+                    "OWNER_CENTER_ADS_ENABLED": "0",
+                }):
+                    ads = await database.get_active_ads("bot", limit=2)
+                self.assertEqual([ad["source"] for ad in ads], ["store"])
+                self.assertEqual([ad["title"] for ad in ads], ["Store ad"])
+                with patch.dict(os.environ, {
+                    "OWNER_CENTER_INSTALLATION_ROLE": "owner",
+                    "OWNER_CENTER_ADS_ENABLED": "1",
+                }):
+                    owner_ads = await database.get_active_ads("bot", limit=2)
+                self.assertEqual([ad["source"] for ad in owner_ads], ["owner", "store"])
+                self.assertEqual([ad["title"] for ad in owner_ads], ["Owner ad", "Store ad"])
                 await database.toggle_store_ad(store_ad_id)
                 store_ads = await database.list_store_ads()
                 self.assertEqual(store_ads[0]["enabled"], 0)

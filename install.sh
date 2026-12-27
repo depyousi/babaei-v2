@@ -61,7 +61,15 @@ if [[ -e "$ENV_FILE" ]]; then
 fi
 
 if [[ -z "$PUBLIC_HOST" ]]; then
-  read -r -p "Public domain or IP address for HTTPS: " PUBLIC_HOST
+  if ! command -v curl >/dev/null 2>&1; then
+    apt-get update
+    apt-get install -y curl
+  fi
+  PUBLIC_HOST="$(curl -4 -fsS --max-time 10 https://api.ipify.org || true)"
+  if [[ -z "$PUBLIC_HOST" ]]; then
+    echo "Could not detect the public IPv4 address. Re-run with --host DOMAIN_OR_IP." >&2
+    exit 1
+  fi
 fi
 HOST_KIND="$(python3 - "$PUBLIC_HOST" <<'PYHOST'
 import ipaddress, re, sys
@@ -163,7 +171,7 @@ GITHUB_REPO="$(python3 - "$REMOTE_URL" <<'PYREPO'
 import re, sys
 url = sys.argv[1]
 match = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$", url)
-print(match.group(1) if match else "")
+print(match.group(1) if match else "depyousi/babaei-v2")
 PYREPO
 )"
 CONFIG_ARGS=(--env-output "$ENV_FILE" --db-path "$STATE_DIR/babaei-v2.sqlite3"
@@ -234,7 +242,7 @@ if [[ "$SKIP_FIREWALL" != "true" ]]; then
 fi
 
 systemctl daemon-reload
-systemctl enable --now babaei-v2-bot.service babaei-v2-web.service
+systemctl enable --now babaei-v2-web.service
 systemctl enable caddy.service
 systemctl restart caddy.service
 
@@ -262,6 +270,7 @@ echo
 echo "Babaei installed."
 echo "Admin URL: https://$PUBLIC_HOST/"
 echo "Bot service: systemctl status babaei-v2-bot.service"
+echo "Complete bot token, support, admin IDs and panel setup in the web admin before starting the bot."
 echo "Web service: systemctl status babaei-v2-web.service"
 echo "Private configuration: $ENV_FILE"
 echo "Database: $STATE_DIR/babaei-v2.sqlite3"

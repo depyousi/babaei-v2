@@ -39,6 +39,19 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(transport.calls[0][1], "tenant/panel/api/clients/get/alice")
         self.assertEqual(adapter.sub_url("sid"), "https://sub.invalid/sid")
 
+    def test_sanaei_normalizes_current_flat_client_response(self):
+        transport = FakeTransport({("GET", "panel/api/clients/get/alice"): {
+            "success": True,
+            "obj": {"id": 7, "email": "alice", "subId": "sid",
+                    "totalGB": GB, "expiryTime": 1234567890000,
+                    "enable": True, "traffic": {"up": 12, "down": 30}},
+        }})
+        adapter = SanaeiAdapter(PanelConfig("sanaei", "https://panel.invalid", "x"), transport)
+        client = asyncio.run(adapter.get_client("alice"))
+        self.assertEqual(client["id"], 7)
+        self.assertEqual(client["usedTraffic"], 42)
+        self.assertEqual(client["totalGB"], GB)
+
     def test_sanaei_handles_empty_api_object(self):
         transport = FakeTransport({("GET", "panel/api/clients/get/alice"): {"obj": None}})
         adapter = SanaeiAdapter(PanelConfig("sanaei", "https://panel.invalid", "x"), transport)

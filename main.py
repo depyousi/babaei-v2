@@ -8,6 +8,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.fsm.storage.memory import SimpleEventIsolation
 from aiogram.enums import ParseMode
+from aiogram.types import BotCommand, BotCommandScopeDefault, BotCommandScopeChat
 from utils.fsm_storage import SQLiteStorage
 from config import cfg
 from database import init_db
@@ -19,6 +20,34 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+
+async def configure_command_menus(bot: Bot) -> None:
+    """Expose customer commands to everyone and management commands only to admins."""
+    await bot.set_my_commands(
+        [BotCommand(command="start", description="شروع / منوی اصلی")],
+        scope=BotCommandScopeDefault(),
+    )
+    admin_commands = [
+        BotCommand(command="start", description="منوی اصلی"),
+        BotCommand(command="stats", description="آمار فروشگاه"),
+        BotCommand(command="broadcast", description="ارسال پیام همگانی"),
+        BotCommand(command="cancel", description="لغو عملیات جاری"),
+        BotCommand(command="addcode", description="ساخت کد تخفیف"),
+        BotCommand(command="delcode", description="حذف کد تخفیف"),
+        BotCommand(command="codes", description="فهرست کدهای تخفیف"),
+        BotCommand(command="setprice", description="تنظیم قیمت‌ها"),
+        BotCommand(command="referral", description="فعال/غیرفعال‌سازی دعوت"),
+        BotCommand(command="trial", description="فعال/غیرفعال‌سازی تست رایگان"),
+    ]
+    for admin_id in cfg.admin_ids:
+        try:
+            await bot.set_my_commands(
+                admin_commands,
+                scope=BotCommandScopeChat(chat_id=admin_id),
+            )
+        except Exception:
+            logger.warning("Could not register admin command menu for configured admin")
 
 
 async def main() -> None:
@@ -54,6 +83,10 @@ async def main() -> None:
     dp.include_router(services.router)
     @dp.startup()
     async def on_startup():
+        try:
+            await configure_command_menus(bot)
+        except Exception:
+            logger.warning("Could not configure Telegram command menus")
         logger.info("Bot started - persistent SQLite FSM storage ready")
 
     logger.info("Starting bot | proxy=%s:%s", cfg.proxy_host, cfg.proxy_port)

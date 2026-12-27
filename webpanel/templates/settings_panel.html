@@ -24,7 +24,17 @@
                     {% if panel.type == 'sanaei' %}Inboundها: {{ panel.inbound_count }}{% endif %}
                     {% if panel.has_subscription_url %}<br>Subscription URL: تنظیم شده{% endif %}
                 </td>
-                <td>{% if panel.key == default_panel %}پیش‌فرض{% else %}—{% endif %}</td>
+                <td>
+                    {% if panel.key == default_panel %}پیش‌فرض{% else %}—{% endif %}
+                    <form method="post" action="/settings/panel/test/{{ panel.key }}" class="inline-form">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-primary">تست اتصال</button>
+                    </form>
+                    <form method="post" action="/settings/panel/delete/{{ panel.key }}" class="inline-form" onsubmit="return confirm('این پنل حذف شود؟ اگر در سفارش‌ها یا بسته‌ها استفاده شده باشد حذف نخواهد شد.');">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-reject">حذف پنل</button>
+                    </form>
+                </td>
             </tr>
         {% endfor %}
         </tbody>
@@ -34,8 +44,26 @@
     {% endif %}
 </div>
 <div class="panel-card">
+    <h2 class="panel-title">افزودن یا بروزرسانی پنل</h2>
+    <p class="muted-text">برای بروزرسانی یک پنل، همان کلید را وارد کنید. اگر توکن را خالی بگذارید، توکن قبلی حفظ می‌شود.</p>
+    <form method="post" action="/settings/panel/save" class="form-grid">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <div class="field"><label>کلید یکتا</label><input name="panel_key" required maxlength="16" pattern="[a-z0-9_-]+" placeholder="main"></div>
+        <div class="field"><label>نوع پنل</label><select name="panel_type"><option value="sanaei">Sanaei / 3x-ui</option><option value="nexora">Nexora</option></select></div>
+        <div class="field"><label>آدرس API پنل</label><input name="base_url" type="url" required dir="ltr" placeholder="https://panel.example.com"></div>
+        <div class="field"><label>مسیر پایه (اختیاری)</label><input name="base_path" dir="ltr" placeholder="/path"></div>
+        <div class="field"><label>توکن API</label><input name="api_token" type="password" autocomplete="new-password" placeholder="برای حفظ توکن قبلی خالی بگذارید"></div>
+        <div class="field"><label>Template ID برای Nexora</label><input name="template_id" type="number" min="1" placeholder="123"></div>
+        <div class="field"><label>Inbound IDها برای Sanaei (با , جدا کنید)</label><input name="inbound_ids" dir="ltr" placeholder="1,2"></div>
+        <div class="field"><label>آدرس پایه Subscription برای Sanaei</label><input name="sub_base_url" type="url" dir="ltr" placeholder="https://sub.example.com"></div>
+        <div class="field"><label>Flow (اختیاری)</label><input name="flow" dir="ltr"></div>
+        <label class="field"><span><input type="checkbox" name="make_default" value="1"> انتخاب به‌عنوان پنل پیش‌فرض</span></label>
+        <button type="submit" class="btn btn-primary">ذخیره تنظیمات پنل</button>
+    </form>
+</div>
+<div class="panel-card">
     <h2 class="panel-title">امنیت تنظیمات اتصال</h2>
     <p>توکن‌های API در این صفحه نمایش داده نمی‌شوند. پیکربندی اتصال‌ها در فایل محیطی خصوصی سرور نگهداری می‌شود و هر پنل با کلید مستقل خود انتخاب می‌شود.</p>
-    <p class="muted-text">در نسخه نهایی، ویرایش پنل‌ها از مسیر مدیریتی امن و با ثبت تغییرات انجام خواهد شد.</p>
+    <p class="muted-text">برای ویرایش، همان کلید پنل را در فرم بالا وارد کنید؛ توکن فعلی هرگز در صفحه نمایش داده نمی‌شود.</p>
 </div>
 {% endblock %}

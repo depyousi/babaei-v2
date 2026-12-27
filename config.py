@@ -19,6 +19,19 @@ def _int_list(raw: str) -> List[int]:
     return [int(x.strip()) for x in raw.split(",") if x.strip().lstrip("-").isdigit()]
 
 
+def _env_int(name: str, default: int = 0) -> int:
+    """Read an integer environment value without crashing app startup."""
+    raw = os.getenv(name, str(default)).strip()
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        import logging
+        logging.getLogger(__name__).warning(
+            "Invalid integer in %s; using default %s", name, default
+        )
+        return default
+
+
 def _parse_cards(raw: str) -> List[Tuple[str, str]]:
     """Parse optional payment cards in NUMBER:NAME, NUMBER:NAME format."""
     cards: List[Tuple[str, str]] = []
@@ -40,7 +53,7 @@ class Config:
     support: str = field(default_factory=lambda: os.environ["SUPPORT"])
     admin_ids: List[int] = field(default_factory=lambda: _int_list(os.getenv("ADMIN_IDS", "")))
 
-    required_channel_id: int = field(default_factory=lambda: int(os.getenv("REQUIRED_CHANNEL_ID", "0")))
+    required_channel_id: int = field(default_factory=lambda: _env_int("REQUIRED_CHANNEL_ID", 0))
     required_channel_invite: str = field(default_factory=lambda: os.getenv("REQUIRED_CHANNEL_INVITE", ""))
 
     proxy_host: str = field(default_factory=lambda: os.getenv("PROXY_HOST", "").strip())
@@ -53,7 +66,7 @@ class Config:
     cards: List[Tuple[str, str]] = field(default_factory=lambda: _parse_cards(os.getenv("CARDS", "")))
     card_number: str = field(default_factory=lambda: os.getenv("CARD_NUMBER", ""))
 
-    log_channel_id: int = field(default_factory=lambda: int(os.getenv("LOG_CHANNEL_ID", "0")))
+    log_channel_id: int = field(default_factory=lambda: _env_int("LOG_CHANNEL_ID", 0))
     db_path: str = field(default_factory=_database_path)
 
     price_low: int = 8000

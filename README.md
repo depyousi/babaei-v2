@@ -80,16 +80,18 @@ sudo apt-get update && sudo apt-get install -y git && \
   cd babaei && sudo bash install.sh
 ```
 
-The installer interactively asks for Telegram credentials, panel
-connections, the initial web administrator and the public host. It leaves the
-existing firewall configuration unchanged by default, which avoids blocking
-other services already running on the VPS. Configure firewall rules separately
-after reviewing every required port.
+The installer automatically detects the VPS public IPv4 address (or accepts
+an explicit domain/IP with `--host` (for example `sudo bash install.sh --host shop.example.com`)) and asks in the terminal only for the web
+administrator username and password. After login, complete the Telegram bot
+token, support contact, admin IDs, panel connections and optional integrations
+from the Persian web administration panel. The bot service stays stopped until
+the required bot and panel settings have been saved. The installer leaves the
+existing firewall configuration unchanged by default.
 
 For an intentional import of an existing SQLite database:
 
 ```bash
-sudo bash install.sh --restore-db /absolute/path/to/backup.sqlite3
+sudo bash install.sh --host shop.example.com --restore-db /absolute/path/to/backup.sqlite3
 ```
 
 The installer checks SQLite integrity before import. It does not import a `.env`
@@ -177,7 +179,11 @@ sudo -u babaei-owner /opt/babaei-owner/.venv/bin/python \
 The generated store token is shown once. Enter the Owner Center HTTPS URL and that
 store token in the store's private configuration. The store sends only aggregate
 counts, total order value, pending-payment count, panel-type counts and software
-version. The API rejects unknown payload fields; customer IDs, usernames, emails,
+version. New customer installations default to
+`OWNER_CENTER_INSTALLATION_ROLE=customer` and `OWNER_CENTER_ADS_ENABLED=0`.
+Only the owner's own installation may explicitly set the role to `owner` and
+ads flag to `1`; only that installation synchronizes and displays Owner Center
+campaigns. Never copy the owner's private token into customer installations. The API rejects unknown payload fields; customer IDs, usernames, emails,
 VPN/subscription links, configs, messages, credentials and payment details are not
 accepted. Owner Center has no remote command or release-install endpoint.
 

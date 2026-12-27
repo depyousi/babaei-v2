@@ -14,14 +14,12 @@ Restart=on-failure
 RestartSec=5
 StateDirectory=babaei-v2
 UMask=0077
-NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
-RestrictSUIDSGID=true
 LockPersonality=true
 ReadWritePaths=/var/lib/babaei-v2 /etc/babaei-v2
 

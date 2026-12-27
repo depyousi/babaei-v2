@@ -5,9 +5,9 @@
     --border: #232a38;
     --text: #e6e9ef;
     --text-muted: #8b93a5;
-    --accent: #6366f1;
-    --accent-hover: #7c7ff5;
-    --accent-glow: rgba(99, 102, 241, 0.25);
+    --accent: #e00000;
+    --accent-hover: #ff3030;
+    --accent-glow: rgba(224, 0, 0, 0.24);
     --green: #22c55e;
     --red: #ef4444;
     --yellow: #eab308;
@@ -47,8 +47,8 @@ code {
     align-items: center;
     justify-content: center;
     background:
-        radial-gradient(circle at 20% 20%, rgba(99,102,241,0.15), transparent 40%),
-        radial-gradient(circle at 80% 80%, rgba(20,184,166,0.12), transparent 40%),
+        radial-gradient(circle at 20% 20%, rgba(224,0,0,0.16), transparent 40%),
+        radial-gradient(circle at 80% 80%, rgba(120,0,0,0.12), transparent 40%),
         var(--bg);
     padding: 20px;
 }
@@ -129,7 +129,7 @@ code {
 .btn-block { width: 100%; margin-top: 8px; }
 
 .btn-primary {
-    background: linear-gradient(135deg, var(--accent), #8b5cf6);
+    background: linear-gradient(135deg, var(--accent), #9f0000);
     color: white;
     box-shadow: 0 4px 14px var(--accent-glow);
 }
@@ -525,7 +525,8 @@ code {
 .form-grid .btn { grid-column: 1 / -1; justify-self: start; }
 
 .panel-card .field input,
-.panel-card .field textarea {
+.panel-card .field textarea,
+.panel-card .field select {
     width: 100%;
     padding: 11px 14px;
     background: var(--bg-elevated);
@@ -537,8 +538,10 @@ code {
     transition: border-color 0.15s, box-shadow 0.15s;
 }
 .panel-card .field textarea { resize: vertical; }
+.panel-card .field select { width: 100%; padding: 11px 14px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font: inherit; }
 .panel-card .field input:focus,
-.panel-card .field textarea:focus {
+.panel-card .field textarea:focus,
+.panel-card .field select:focus {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-glow);
@@ -549,6 +552,7 @@ code {
     color: var(--text-muted);
     margin-bottom: 6px;
 }
+.inline-form { display: inline-flex; margin-inline-start: 6px; vertical-align: middle; }
 .panel-card form { margin-bottom: 0; }
 .panel-card > form:not(:last-child) { margin-bottom: 4px; }
 

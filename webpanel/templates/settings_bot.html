@@ -15,8 +15,52 @@
             <input type="password" name="bot_token" value="" autocomplete="new-password" placeholder="{% if bot_token_set %}توکن فعلی ثبت شده؛ برای تغییر، توکن جدید را وارد کنید{% else %}توکن بات را وارد کنید{% endif %}">
         </div>
         <div class="field">
+            <label>راه ارتباط با پشتیبانی (آیدی یا لینک)</label>
+            <input type="text" name="support" value="{{ support }}" placeholder="@support یا https://t.me/support" required>
+        </div>
+        <div class="field">
             <label>آیدی عددی ادمین‌ها (با , جدا کنید)</label>
             <input type="text" name="admin_ids" value="{{ admin_ids }}" placeholder="123456789,987654321" required>
+        </div>
+        <div class="field">
+            <label>رنگ دکمه‌های منوی اصلی</label>
+            <select name="style_main">
+                <option value="primary" {% if button_styles.MAIN == 'primary' %}selected{% endif %}>آبی</option>
+                <option value="success" {% if button_styles.MAIN == 'success' %}selected{% endif %}>سبز</option>
+                <option value="danger" {% if button_styles.MAIN == 'danger' %}selected{% endif %}>قرمز</option>
+            </select>
+        </div>
+        <div class="field">
+            <label>رنگ دکمه‌های عملیاتی</label>
+            <select name="style_action">
+                <option value="primary" {% if button_styles.ACTION == 'primary' %}selected{% endif %}>آبی</option>
+                <option value="success" {% if button_styles.ACTION == 'success' %}selected{% endif %}>سبز</option>
+                <option value="danger" {% if button_styles.ACTION == 'danger' %}selected{% endif %}>قرمز</option>
+            </select>
+        </div>
+        <div class="field">
+            <label>رنگ تأییدها</label>
+            <select name="style_success">
+                <option value="primary" {% if button_styles.SUCCESS == 'primary' %}selected{% endif %}>آبی</option>
+                <option value="success" {% if button_styles.SUCCESS == 'success' %}selected{% endif %}>سبز</option>
+                <option value="danger" {% if button_styles.SUCCESS == 'danger' %}selected{% endif %}>قرمز</option>
+            </select>
+        </div>
+        <div class="field">
+            <label>رنگ انصراف و رد پرداخت</label>
+            <select name="style_danger">
+                <option value="primary" {% if button_styles.DANGER == 'primary' %}selected{% endif %}>آبی</option>
+                <option value="success" {% if button_styles.DANGER == 'success' %}selected{% endif %}>سبز</option>
+                <option value="danger" {% if button_styles.DANGER == 'danger' %}selected{% endif %}>قرمز</option>
+            </select>
+        </div>
+        <div class="field">
+            <label>رنگ دکمه‌های بازگشت</label>
+            <select name="style_neutral">
+                <option value="primary" {% if button_styles.NEUTRAL == 'primary' %}selected{% endif %}>آبی</option>
+                <option value="success" {% if button_styles.NEUTRAL == 'success' %}selected{% endif %}>سبز</option>
+                <option value="danger" {% if button_styles.NEUTRAL == 'danger' %}selected{% endif %}>قرمز</option>
+            </select>
         </div>
         <button type="submit" class="btn btn-primary">💾 ذخیره و ری‌استارت بات</button>
     </form>

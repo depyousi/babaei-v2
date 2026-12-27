@@ -1,8 +1,10 @@
 from __future__ import annotations
 import asyncio
 import json
+import logging
 import html
 import os
+import re
 import secrets
 import sys
 import time
@@ -88,6 +90,16 @@ async def csrf_protection(request: Request, call_next):
     if request.method == "POST":
         session_cookie = request.cookies.get("session")
         if session_cookie and check_session(request):
+            # Read and replay the body before passing the request downstream.
+            # BaseHTTPMiddleware creates a second Request for the endpoint; without
+            # replaying the ASGI receive stream, form fields consumed here disappear
+            # and FastAPI reports every required Form(...) field as missing (422).
+            body = await request.body()
+
+            async def replay_body():
+                return {"type": "http.request", "body": body, "more_body": False}
+
+            request._receive = replay_body
             form = await request.form()
             supplied = request.headers.get("x-csrf-token") or str(form.get("_csrf", ""))
             expected = str(SESSIONS[session_cookie]["csrf"])
@@ -156,10 +168,22 @@ def env_set_many(updates: dict[str, str]) -> None:
     os.replace(temp_path, ENV_PATH)
 
 
+def enable_bot() -> None:
+    """Enable only the dedicated bot unit after its first-run configuration is complete."""
+    import subprocess
+    result = subprocess.run(
+        ["sudo", "-n", "/usr/bin/systemctl", "enable", "babaei-v2-bot.service"],
+        check=False, timeout=20, capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        raise RuntimeError("The bot service could not be enabled")
+
+
 def restart_bot() -> bool:
-    """Restart only the dedicated bot unit through a narrowly scoped sudo rule."""
+    """Enable and restart only the dedicated bot unit."""
     import subprocess
     try:
+        enable_bot()
         result = subprocess.run(
             ["sudo", "-n", "/usr/bin/systemctl", "restart", "babaei-v2-bot.service"],
             check=False, timeout=20, capture_output=True, text=True,
@@ -167,8 +191,9 @@ def restart_bot() -> bool:
         if result.returncode != 0:
             raise RuntimeError("The bot service could not be restarted")
         return True
-    except Exception as exc:
-        raise RuntimeError("The bot service could not be restarted") from exc
+    except Exception:
+        logging.getLogger(__name__).exception("Could not enable/restart babaei-v2-bot.service")
+        return False
 
 
 async def db():
@@ -178,13 +203,26 @@ async def db():
 
 
 def _telegram_proxy() -> str | None:
-    if cfg.proxy_enabled:
-        return f"socks5://{cfg.proxy_host}:{cfg.proxy_port}"
-    return None
+    direct = env_get("TELEGRAM_PROXY_URL", "").strip()
+    if direct:
+        return direct
+    host = env_get("PROXY_HOST", cfg.proxy_host).strip()
+    port = env_get("PROXY_PORT", cfg.proxy_port).strip()
+    return f"socks5://{host}:{port}" if host and port else None
+
+
+def _telegram_bot_token() -> str:
+    return env_get("BOT_TOKEN", cfg.bot_token).strip()
+
+
+def _telegram_admin_ids() -> list[int]:
+    raw = env_get("ADMIN_IDS", "")
+    return [int(value.strip()) for value in raw.split(",")
+            if value.strip().lstrip("-").isdigit()]
 
 
 async def send_telegram_message(chat_id: int, text: str) -> bool:
-    url = f"https://api.telegram.org/bot{cfg.bot_token}/sendMessage"
+    url = f"https://api.telegram.org/bot{_telegram_bot_token()}/sendMessage"
     payload = {"chat_id": chat_id, "text": text, "parse_mode": "HTML"}
     try:
         async with httpx.AsyncClient(proxy=_telegram_proxy(), timeout=15) as client:
@@ -195,7 +233,7 @@ async def send_telegram_message(chat_id: int, text: str) -> bool:
 
 
 async def send_telegram_photo(chat_id: int, photo_bytes: bytes, caption: str = "") -> None:
-    url = f"https://api.telegram.org/bot{cfg.bot_token}/sendPhoto"
+    url = f"https://api.telegram.org/bot{_telegram_bot_token()}/sendPhoto"
     files = {"photo": ("qr.png", photo_bytes, "image/png")}
     data = {"chat_id": str(chat_id)}
     if caption:
@@ -208,9 +246,10 @@ async def send_telegram_photo(chat_id: int, photo_bytes: bytes, caption: str = "
 
 
 async def send_log(text: str) -> None:
-    if not cfg.log_channel_id:
+    channel_id = int(env_get("LOG_CHANNEL_ID", str(cfg.log_channel_id or 0)) or 0)
+    if not channel_id:
         return
-    await send_telegram_message(cfg.log_channel_id, text)
+    await send_telegram_message(channel_id, text)
 
 
 async def get_setting(conn: aiosqlite.Connection, key: str, default: str = "") -> str:
@@ -365,6 +404,14 @@ async def dashboard(request: Request):
         await conn.close()
 
     bot_status = "running" if _service_is_active("babaei-v2-bot.service") else "stopped"
+    setup_env = env_get_all()
+    try:
+        setup_panels = json.loads(setup_env.get("PANELS_JSON", "[]") or "[]")
+    except Exception:
+        setup_panels = []
+    setup_bot_ready = bool(setup_env.get("BOT_TOKEN") and setup_env.get("BOT_TOKEN") != "SETUP_REQUIRED")
+    setup_support_ready = bool(setup_env.get("SUPPORT") and setup_env.get("SUPPORT") != "@SETUP_REQUIRED")
+    setup_ready = setup_bot_ready and setup_support_ready and bool(setup_env.get("ADMIN_IDS")) and bool(setup_panels)
 
     return templates.TemplateResponse(
         "dashboard.html",
@@ -377,6 +424,10 @@ async def dashboard(request: Request):
             "pending_count": pending_count,
             "total_wallet": total_wallet,
             "bot_status": bot_status,
+            "setup_ready": setup_ready,
+            "setup_bot_ready": setup_bot_ready,
+            "setup_support_ready": setup_support_ready,
+            "setup_panels_ready": bool(setup_panels),
         },
     )
 
@@ -520,8 +571,20 @@ async def bot_control(action: str, request: Request):
         return RedirectResponse("/login", status_code=303)
     if action not in ("start", "stop", "restart"):
         return RedirectResponse("/?err=دستور نامعتبر", status_code=303)
+    if action in ("start", "restart"):
+        env = env_get_all()
+        try:
+            configured_panels = json.loads(env.get("PANELS_JSON", "[]") or "[]")
+        except Exception:
+            configured_panels = []
+        if (not env.get("BOT_TOKEN") or env.get("BOT_TOKEN") == "SETUP_REQUIRED"
+                or not env.get("SUPPORT") or env.get("SUPPORT") == "@SETUP_REQUIRED"
+                or not env.get("ADMIN_IDS") or not configured_panels):
+            return RedirectResponse("/?err=ابتدا تنظیمات ربات و حداقل یک پنل اتصال را کامل کنید", status_code=303)
     import subprocess
     try:
+        if action in ("start", "restart"):
+            enable_bot()
         result = subprocess.run(
             ["sudo", "-n", "/usr/bin/systemctl", action, "babaei-v2-bot.service"],
             check=False, timeout=20, capture_output=True, text=True,
@@ -591,7 +654,7 @@ async def payment_receipt(payment_id: int, request: Request):
 
     async with httpx.AsyncClient(proxy=_telegram_proxy(), timeout=20) as client:
         get_file_resp = await client.get(
-            f"https://api.telegram.org/bot{cfg.bot_token}/getFile",
+            f"https://api.telegram.org/bot{_telegram_bot_token()}/getFile",
             params={"file_id": file_id},
         )
         get_file_data = get_file_resp.json()
@@ -600,7 +663,7 @@ async def payment_receipt(payment_id: int, request: Request):
 
         file_path = get_file_data["result"]["file_path"]
         file_resp = await client.get(
-            f"https://api.telegram.org/file/bot{cfg.bot_token}/{file_path}"
+            f"https://api.telegram.org/file/bot{_telegram_bot_token()}/{file_path}"
         )
 
     content_type = file_resp.headers.get("content-type", "image/jpeg")
@@ -743,7 +806,7 @@ async def approve_payment(payment_id: int, request: Request):
                 await conn.commit()
             except Exception:
                 logger.exception("Panel renewal succeeded but web-panel order log failed")
-                for admin_id in cfg.admin_ids:
+                for admin_id in _telegram_admin_ids():
                     try:
                         await send_telegram_message(admin_id, "⚠️ تمدید در پنل انجام شد اما ثبت سفارش در دیتابیس خطا داشت.")
                     except Exception:
@@ -952,7 +1015,8 @@ async def settings_panel_page(request: Request):
     panels = []
     config_error = None
     try:
-        raw = os.getenv("PANELS_JSON", "[]")
+        panel_env = env_get_all()
+        raw = panel_env.get("PANELS_JSON", "[]")
         parsed = json.loads(raw)
         if not isinstance(parsed, list):
             raise ValueError("PANELS_JSON must be a JSON list")
@@ -975,9 +1039,154 @@ async def settings_panel_page(request: Request):
     return templates.TemplateResponse(
         "settings_panel.html",
         {"request": request, "panels": panels,
-         "default_panel": os.getenv("DEFAULT_PANEL", ""),
+         "default_panel": panel_env.get("DEFAULT_PANEL", ""),
          "config_error": config_error},
     )
+
+
+@app.post("/settings/panel/save")
+async def settings_panel_save(
+    request: Request,
+    panel_key: str = Form(...),
+    panel_type: str = Form(...),
+    base_url: str = Form(...),
+    api_token: str = Form(""),
+    base_path: str = Form(""),
+    template_id: str = Form(""),
+    inbound_ids: str = Form(""),
+    sub_base_url: str = Form(""),
+    flow: str = Form(""),
+    make_default: str = Form(""),
+):
+    if not check_session(request):
+        return RedirectResponse("/login", status_code=303)
+    if not re.fullmatch(r"[a-z0-9_-]{1,16}", panel_key.strip()):
+        return RedirectResponse("/settings/panel?err=کلید پنل باید انگلیسی و کوتاه باشد", status_code=303)
+    try:
+        env = env_get_all()
+        panels = json.loads(env.get("PANELS_JSON", "[]") or "[]")
+        if not isinstance(panels, list):
+            raise ValueError
+        if not panels and env.get("DEFAULT_PANEL") == "default" and panel_key.strip() != "default":
+            return RedirectResponse("/settings/panel?err=برای بازیابی دیتابیس قدیمی، کلید اولین پنل باید default باشد", status_code=303)
+        existing = next((p for p in panels if isinstance(p, dict) and p.get("key") == panel_key.strip()), None)
+        token = api_token.strip() or (str(existing.get("api_token", "")) if existing else "")
+        if not token:
+            return RedirectResponse("/settings/panel?err=توکن API الزامی است", status_code=303)
+        kind = panel_type.strip().lower()
+        if kind not in {"sanaei", "nexora"}:
+            return RedirectResponse("/settings/panel?err=نوع پنل نامعتبر است", status_code=303)
+        item = {
+            "key": panel_key.strip(), "type": kind, "base_url": base_url.strip(),
+            "base_path": base_path.strip(), "api_token": token, "flow": flow.strip(),
+        }
+        if kind == "nexora":
+            item["template_id"] = int(template_id)
+        else:
+            ids = [int(value.strip()) for value in inbound_ids.split(",") if value.strip()]
+            item["inbound_ids"] = ids
+            item["sub_base_url"] = sub_base_url.strip()
+        panels = [p for p in panels if not (isinstance(p, dict) and p.get("key") == panel_key.strip())]
+        panels.append(item)
+        candidate_env = dict(env)
+        candidate_env["PANELS_JSON"] = json.dumps(panels, ensure_ascii=False)
+        candidate_env["DEFAULT_PANEL"] = panel_key.strip() if make_default == "1" or not env.get("DEFAULT_PANEL") else env["DEFAULT_PANEL"]
+        from services.panel_manager import build_panel_registry
+        registry = build_panel_registry(environ=candidate_env)
+        await registry.close()
+        env_set_many({"PANELS_JSON": candidate_env["PANELS_JSON"], "DEFAULT_PANEL": candidate_env["DEFAULT_PANEL"]})
+        if (env.get("BOT_TOKEN", "") == "SETUP_REQUIRED" or not env.get("BOT_TOKEN")
+                or not env.get("SUPPORT") or env.get("SUPPORT") == "@SETUP_REQUIRED"
+                or not env.get("ADMIN_IDS")):
+            return RedirectResponse("/settings/panel?ok=پنل ذخیره شد؛ اطلاعات ربات را در بخش بات و ادمین‌ها تکمیل کنید", status_code=303)
+        if not restart_bot():
+            return RedirectResponse("/settings/panel?err=تنظیمات ذخیره شد اما راه‌اندازی مجدد ربات ناموفق بود", status_code=303)
+        return RedirectResponse("/settings/panel?ok=تنظیمات پنل ذخیره و ربات راه‌اندازی مجدد شد", status_code=303)
+    except Exception:
+        return RedirectResponse("/settings/panel?err=ذخیره تنظیمات ناموفق بود؛ مقادیر اتصال را بررسی کنید", status_code=303)
+
+
+@app.post("/settings/panel/delete/{panel_key}")
+async def settings_panel_delete(panel_key: str, request: Request):
+    if not check_session(request):
+        return RedirectResponse("/login", status_code=303)
+    if not re.fullmatch(r"[a-z0-9_-]{1,16}", panel_key):
+        return RedirectResponse("/settings/panel?err=کلید پنل نامعتبر است", status_code=303)
+    conn = None
+    try:
+        env = env_get_all()
+        panels = json.loads(env.get("PANELS_JSON", "[]") or "[]")
+        if not isinstance(panels, list):
+            raise ValueError
+        if not any(isinstance(p, dict) and p.get("key") == panel_key for p in panels):
+            return RedirectResponse("/settings/panel?err=پنل پیدا نشد", status_code=303)
+        if len(panels) <= 1:
+            return RedirectResponse("/settings/panel?err=حداقل یک پنل باید باقی بماند", status_code=303)
+
+        # Keep historical orders, payments, trials, reminders and products attached.
+        conn = await db()
+        for table in ("orders", "pending_payments", "free_trials", "reminder_sent", "service_products"):
+            async with conn.execute(f"SELECT COUNT(*) AS c FROM {table} WHERE panel_key=?", (panel_key,)) as cur:
+                if int((await cur.fetchone())["c"] or 0):
+                    return RedirectResponse("/settings/panel?err=این پنل در سوابق یا بسته‌ها استفاده شده و قابل حذف نیست", status_code=303)
+
+        remaining = [p for p in panels if not (isinstance(p, dict) and p.get("key") == panel_key)]
+        default_key = env.get("DEFAULT_PANEL", "")
+        if default_key == panel_key:
+            default_key = str(remaining[0]["key"])
+        candidate_env = dict(env)
+        candidate_env["PANELS_JSON"] = json.dumps(remaining, ensure_ascii=False)
+        candidate_env["DEFAULT_PANEL"] = default_key
+        from services.panel_manager import build_panel_registry
+        registry = build_panel_registry(environ=candidate_env)
+        await registry.close()
+        env_set_many({"PANELS_JSON": candidate_env["PANELS_JSON"], "DEFAULT_PANEL": default_key})
+        if (env.get("BOT_TOKEN") and env.get("BOT_TOKEN") != "SETUP_REQUIRED"
+                and env.get("SUPPORT") and env.get("ADMIN_IDS")):
+            if not restart_bot():
+                return RedirectResponse("/settings/panel?err=پنل حذف شد اما راه‌اندازی مجدد ربات ناموفق بود", status_code=303)
+        return RedirectResponse("/settings/panel?ok=پنل حذف شد", status_code=303)
+    except Exception:
+        return RedirectResponse("/settings/panel?err=حذف پنل ناموفق بود", status_code=303)
+    finally:
+        if conn is not None:
+            await conn.close()
+
+
+@app.post("/settings/panel/test/{panel_key}")
+async def settings_panel_test(panel_key: str, request: Request):
+    if not check_session(request):
+        return RedirectResponse("/login", status_code=303)
+    if not re.fullmatch(r"[a-z0-9_-]{1,16}", panel_key):
+        return RedirectResponse("/settings/panel?err=کلید پنل نامعتبر است", status_code=303)
+
+    registry = None
+    try:
+        from services.panel_manager import build_panel_registry
+        env = env_get_all()
+        proxy_url = env.get("PANEL_PROXY_URL", "").strip()
+        if not proxy_url and env.get("PROXY_HOST") and env.get("PROXY_PORT"):
+            proxy_url = f"socks5://{env['PROXY_HOST']}:{env['PROXY_PORT']}"
+        registry = build_panel_registry(environ=env, proxy_url=proxy_url)
+        adapter = registry.get(panel_key)
+        # Use a harmless documented list/status endpoint; never create or modify clients.
+        if adapter.config.name == "sanaei":
+            path = f"{adapter.config.base_path.strip('/')}/panel/api/inbounds/list".lstrip("/")
+            await adapter.transport.request("GET", path)
+        else:
+            await adapter.transport.request("GET", adapter._path("users"), params={"limit": 100, "q": "babaei_connection_check"})
+        return RedirectResponse(
+            f"/settings/panel?ok=اتصال پنل {panel_key} برقرار است",
+            status_code=303,
+        )
+    except Exception:
+        return RedirectResponse(
+            f"/settings/panel?err=اتصال پنل {panel_key} ناموفق بود؛ آدرس، توکن و دسترسی API را بررسی کنید",
+            status_code=303,
+        )
+    finally:
+        if registry is not None:
+            await registry.close()
 
 
 @app.get("/settings/bot", response_class=HTMLResponse)
@@ -985,21 +1194,64 @@ async def settings_bot_page(request: Request):
     if not check_session(request):
         return RedirectResponse("/login", status_code=303)
     env = env_get_all()
+    style_defaults = {"MAIN": "danger", "ACTION": "danger", "SUCCESS": "success",
+                      "DANGER": "danger", "NEUTRAL": "primary"}
+    button_styles = {
+        key: env.get("BABAIE_BUTTON_STYLE_" + key, default)
+        for key, default in style_defaults.items()
+    }
     return templates.TemplateResponse(
         "settings_bot.html",
-        {"request": request, "bot_token_set": bool(env.get("BOT_TOKEN")),
-         "admin_ids": env.get("ADMIN_IDS", "")},
+        {"request": request, "bot_token_set": bool(env.get("BOT_TOKEN") and env.get("BOT_TOKEN") != "SETUP_REQUIRED"),
+         "admin_ids": env.get("ADMIN_IDS", ""), "support": "" if env.get("SUPPORT") == "@SETUP_REQUIRED" else env.get("SUPPORT", ""),
+         "button_styles": button_styles},
     )
 
 
 @app.post("/settings/bot")
-async def settings_bot_save(request: Request, bot_token: str = Form(""), admin_ids: str = Form(...)):
+async def settings_bot_save(
+    request: Request,
+    bot_token: str = Form(""),
+    support: str = Form(...),
+    admin_ids: str = Form(...),
+    style_main: str = Form("danger"),
+    style_action: str = Form("danger"),
+    style_success: str = Form("success"),
+    style_danger: str = Form("danger"),
+    style_neutral: str = Form("primary"),
+):
     if not check_session(request):
         return RedirectResponse("/login", status_code=303)
-    updates = {"ADMIN_IDS": admin_ids}
+    allowed_styles = {"primary", "success", "danger"}
+    selected_styles = {
+        "BABAIE_BUTTON_STYLE_MAIN": style_main,
+        "BABAIE_BUTTON_STYLE_ACTION": style_action,
+        "BABAIE_BUTTON_STYLE_SUCCESS": style_success,
+        "BABAIE_BUTTON_STYLE_DANGER": style_danger,
+        "BABAIE_BUTTON_STYLE_NEUTRAL": style_neutral,
+    }
+    if any(value not in allowed_styles for value in selected_styles.values()):
+        return RedirectResponse("/settings/bot?err=رنگ انتخاب‌شده معتبر نیست", status_code=303)
+    if not support.strip():
+        return RedirectResponse("/settings/bot?err=راه ارتباط با پشتیبانی الزامی است", status_code=303)
+    updates = {"ADMIN_IDS": admin_ids, "SUPPORT": support.strip(), **selected_styles}
+    admin_ids_clean = [part.strip() for part in admin_ids.split(",") if part.strip()]
+    if not admin_ids_clean or any(not part.isdigit() or int(part) <= 0 for part in admin_ids_clean):
+        return RedirectResponse("/settings/bot?err=حداقل یک آیدی عددی معتبر برای ادمین وارد کنید", status_code=303)
+    updates["ADMIN_IDS"] = ",".join(admin_ids_clean)
     if bot_token.strip():
+        if not re.fullmatch(r"\d+:[A-Za-z0-9_-]{30,}", bot_token.strip()):
+            return RedirectResponse("/settings/bot?err=فرمت توکن ربات تلگرام معتبر نیست", status_code=303)
         updates["BOT_TOKEN"] = bot_token.strip()
     env_set_many(updates)
+    try:
+        configured_panels = json.loads(env_get("PANELS_JSON", "[]") or "[]")
+    except Exception:
+        configured_panels = []
+    if not configured_panels:
+        return RedirectResponse("/settings/bot?ok=اطلاعات ربات ذخیره شد؛ ابتدا یک پنل اتصال اضافه کنید", status_code=303)
+    if env_get("BOT_TOKEN", "") == "SETUP_REQUIRED" or not env_get("BOT_TOKEN"):
+        return RedirectResponse("/settings/bot?err=توکن ربات را وارد کنید تا سرویس فعال شود", status_code=303)
     if not restart_bot():
         return RedirectResponse("/settings/bot?err=ذخیره شد اما راه‌اندازی مجدد بات انجام نشد", status_code=303)
     return RedirectResponse("/settings/bot?ok=ذخیره و ری‌استارت شد", status_code=303)
@@ -1023,9 +1275,12 @@ async def settings_channel_page(request: Request):
 async def settings_channel_save(request: Request, channel_id: str = Form(""), channel_invite: str = Form("")):
     if not check_session(request):
         return RedirectResponse("/login", status_code=303)
-    env_set_many({"REQUIRED_CHANNEL_ID": channel_id or "0", "REQUIRED_CHANNEL_INVITE": channel_invite})
+    channel_id = channel_id.strip()
+    if channel_id and not re.fullmatch(r"-?\d+", channel_id):
+        return RedirectResponse("/settings/channel?err=آیدی کانال باید عددی باشد", status_code=303)
+    env_set_many({"REQUIRED_CHANNEL_ID": channel_id or "0", "REQUIRED_CHANNEL_INVITE": channel_invite.strip()})
     restart_bot()
-    return RedirectResponse("/settings/channel?ok=ذخیره و ری‌استارت شد", status_code=303)
+    return RedirectResponse("/settings/channel?ok=ذخیره شد", status_code=303)
 
 
 @app.post("/settings/channel/disable")
