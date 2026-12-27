@@ -25,17 +25,23 @@ class SanaeiAdapter(PanelAdapter):
 
     async def get_client(self, email: str) -> Optional[dict]:
         data = await self.transport.request("GET", self._path(f"get/{quote(email, safe='')}"))
-        obj = data.get("obj") or {} if isinstance(data, dict) else {}
-        client = obj.get("client") or {} if isinstance(obj, dict) else {}
-        if not client:
+        obj = data.get("obj") if isinstance(data, dict) else None
+        if not isinstance(obj, dict) or not obj:
             return None
+        # Older 3x-ui builds wrapped client details in obj.client; current builds
+        # return the client fields directly with traffic nested under obj.traffic.
+        client = obj.get("client") if isinstance(obj.get("client"), dict) else obj
+        traffic = obj.get("traffic") if isinstance(obj.get("traffic"), dict) else {}
+        used = obj.get("usedTraffic")
+        if used is None:
+            used = int(traffic.get("up", 0) or 0) + int(traffic.get("down", 0) or 0)
         return {
             "id": client.get("id", ""),
             "email": client.get("email", email),
             "subId": client.get("subId", ""),
             "flow": client.get("flow", ""),
-            "totalGB": int(client.get("totalGB", 0) or 0),
-            "usedTraffic": int(obj.get("usedTraffic", 0) or 0),
+            "totalGB": int(client.get("totalGB", client.get("total", 0)) or 0),
+            "usedTraffic": int(used or 0),
             "expiryTime": int(client.get("expiryTime", 0) or 0),
             "enable": client.get("enable", True),
         }
