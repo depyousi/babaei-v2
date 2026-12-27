@@ -1093,6 +1093,53 @@ async def settings_panel_save(
         return RedirectResponse("/settings/panel?err=ذخیره تنظیمات ناموفق بود؛ مقادیر اتصال را بررسی کنید", status_code=303)
 
 
+@app.post("/settings/panel/delete/{panel_key}")
+async def settings_panel_delete(panel_key: str, request: Request):
+    if not check_session(request):
+        return RedirectResponse("/login", status_code=303)
+    if not re.fullmatch(r"[a-z0-9_-]{1,16}", panel_key):
+        return RedirectResponse("/settings/panel?err=کلید پنل نامعتبر است", status_code=303)
+    conn = None
+    try:
+        env = env_get_all()
+        panels = json.loads(env.get("PANELS_JSON", "[]") or "[]")
+        if not isinstance(panels, list):
+            raise ValueError
+        if not any(isinstance(p, dict) and p.get("key") == panel_key for p in panels):
+            return RedirectResponse("/settings/panel?err=پنل پیدا نشد", status_code=303)
+        if len(panels) <= 1:
+            return RedirectResponse("/settings/panel?err=حداقل یک پنل باید باقی بماند", status_code=303)
+
+        # Keep historical orders, payments, trials, reminders and products attached.
+        conn = await db()
+        for table in ("orders", "pending_payments", "free_trials", "reminder_sent", "service_products"):
+            async with conn.execute(f"SELECT COUNT(*) AS c FROM {table} WHERE panel_key=?", (panel_key,)) as cur:
+                if int((await cur.fetchone())["c"] or 0):
+                    return RedirectResponse("/settings/panel?err=این پنل در سوابق یا بسته‌ها استفاده شده و قابل حذف نیست", status_code=303)
+
+        remaining = [p for p in panels if not (isinstance(p, dict) and p.get("key") == panel_key)]
+        default_key = env.get("DEFAULT_PANEL", "")
+        if default_key == panel_key:
+            default_key = str(remaining[0]["key"])
+        candidate_env = dict(env)
+        candidate_env["PANELS_JSON"] = json.dumps(remaining, ensure_ascii=False)
+        candidate_env["DEFAULT_PANEL"] = default_key
+        from services.panel_manager import build_panel_registry
+        registry = build_panel_registry(environ=candidate_env)
+        await registry.close()
+        env_set_many({"PANELS_JSON": candidate_env["PANELS_JSON"], "DEFAULT_PANEL": default_key})
+        if (env.get("BOT_TOKEN") and env.get("BOT_TOKEN") != "SETUP_REQUIRED"
+                and env.get("SUPPORT") and env.get("ADMIN_IDS")):
+            if not restart_bot():
+                return RedirectResponse("/settings/panel?err=پنل حذف شد اما راه‌اندازی مجدد ربات ناموفق بود", status_code=303)
+        return RedirectResponse("/settings/panel?ok=پنل حذف شد", status_code=303)
+    except Exception:
+        return RedirectResponse("/settings/panel?err=حذف پنل ناموفق بود", status_code=303)
+    finally:
+        if conn is not None:
+            await conn.close()
+
+
 @app.post("/settings/panel/test/{panel_key}")
 async def settings_panel_test(panel_key: str, request: Request):
     if not check_session(request):
