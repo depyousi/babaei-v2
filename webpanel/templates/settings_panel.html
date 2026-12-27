@@ -24,7 +24,13 @@
                     {% if panel.type == 'sanaei' %}Inboundها: {{ panel.inbound_count }}{% endif %}
                     {% if panel.has_subscription_url %}<br>Subscription URL: تنظیم شده{% endif %}
                 </td>
-                <td>{% if panel.key == default_panel %}پیش‌فرض{% else %}—{% endif %}</td>
+                <td>
+                    {% if panel.key == default_panel %}پیش‌فرض{% else %}—{% endif %}
+                    <form method="post" action="/settings/panel/test/{{ panel.key }}" class="inline-form">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-secondary">تست اتصال</button>
+                    </form>
+                </td>
             </tr>
         {% endfor %}
         </tbody>
