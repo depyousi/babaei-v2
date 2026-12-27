@@ -133,12 +133,7 @@ fi
 bash "$SOURCE_DIR/scripts/install_caddy_site.sh" babaei-owner "$CADDY_SITE_TMP"
 rm -f "$CADDY_SITE_TMP"
 
-SSH_PORT="$(sshd -T 2>/dev/null | awk '$1 == "port" {print $2; exit}' || true)"
-if [[ "$SSH_PORT" =~ ^[0-9]+$ ]]; then ufw allow "$SSH_PORT/tcp"; else ufw allow OpenSSH; fi
-ufw allow 80/tcp
-ufw allow 443/tcp
-ufw --force enable
-systemctl daemon-reload
+# Preserve the host firewall: enabling UFW here could block other services\n# (for example an existing Sanaei panel on a non-standard port).\necho "Existing firewall configuration was left unchanged. Ensure inbound TCP 80/443 are allowed."\nsystemctl daemon-reload
 systemctl enable --now babaei-owner-center.service
 systemctl enable caddy.service
 systemctl restart caddy.service
