@@ -77,11 +77,11 @@ proxy. It refuses to overwrite an existing `/opt/babaei-v2` installation or data
 ```bash
 sudo apt-get update && sudo apt-get install -y git && \
   git clone https://github.com/depyousi/babaei-v2.git babaei && \
-  cd babaei && sudo bash install.sh --host shop.example.com
+  cd babaei && sudo bash install.sh
 ```
 
 The installer automatically detects the VPS public IPv4 address (or accepts
-an explicit domain/IP with `--host`) and asks in the terminal only for the web
+an explicit domain/IP with `--host` (for example `sudo bash install.sh --host shop.example.com`)) and asks in the terminal only for the web
 administrator username and password. After login, complete the Telegram bot
 token, support contact, admin IDs, panel connections and optional integrations
 from the Persian web administration panel. The bot service stays stopped until
