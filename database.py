@@ -542,6 +542,10 @@ async def get_active_ads(placement: str, limit: int = 3) -> list[dict]:
     if placement not in {"bot", "web"}:
         return []
     from urllib.parse import urlparse
+    owner_ads_enabled = (
+        os.getenv("OWNER_CENTER_INSTALLATION_ROLE", "customer").strip().lower() == "owner"
+        and os.getenv("OWNER_CENTER_ADS_ENABLED", "0").strip() == "1"
+    )
     async with aiosqlite.connect(DB, timeout=15) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute(
@@ -550,11 +554,24 @@ async def get_active_ads(placement: str, limit: int = 3) -> list[dict]:
             (placement, limit),
         ) as cur:
             store_ads = [dict(row) for row in await cur.fetchall()]
+        owner_ads = []
+        if owner_ads_enabled:
+            async with db.execute(
+                "SELECT remote_id AS id,title,body,target_url,placement,'owner' AS source "
+                "FROM global_ads_cache WHERE enabled=1 AND placement IN (?, 'both') "
+                "ORDER BY remote_id DESC LIMIT ?",
+                (placement, limit),
+            ) as cur:
+                owner_ads = [dict(row) for row in await cur.fetchall()]
     safe_ads = []
-    for ad in store_ads:
+    for ad in owner_ads + store_ads:
         parsed = urlparse(str(ad.get("target_url", "")))
         if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
             safe_ads.append(ad)
-    # Owner Center campaigns are private to the owner's own installation.
-    # Customer-facing stores must never display the global owner cache.
-    return safe_ads[:max(0, int(limit))]
+    if owner_ads_enabled:
+        safe_owner = [ad for ad in safe_ads if ad["source"] == "owner"]
+        safe_store = [ad for ad in safe_ads if ad["source"] == "store"]
+        if safe_owner and safe_store:
+            return safe_owner[:1] + safe_store[:max(0, limit - 1)]
+        return (safe_owner or safe_store)[:max(0, int(limit))]
+    return [ad for ad in safe_ads if ad["source"] == "store"][:max(0, int(limit))]
