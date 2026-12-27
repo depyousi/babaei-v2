@@ -550,19 +550,11 @@ async def get_active_ads(placement: str, limit: int = 3) -> list[dict]:
             (placement, limit),
         ) as cur:
             store_ads = [dict(row) for row in await cur.fetchall()]
-        async with db.execute(
-            "SELECT remote_id AS id,title,body,target_url,placement,'owner' AS source FROM global_ads_cache "
-            "WHERE enabled=1 AND placement IN (?, 'both') ORDER BY remote_id DESC LIMIT ?",
-            (placement, limit),
-        ) as cur:
-            owner_ads = [dict(row) for row in await cur.fetchall()]
     safe_ads = []
-    for ad in owner_ads + store_ads:
+    for ad in store_ads:
         parsed = urlparse(str(ad.get("target_url", "")))
         if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
             safe_ads.append(ad)
-    owner_ads = [ad for ad in safe_ads if ad["source"] == "owner"]
-    store_ads = [ad for ad in safe_ads if ad["source"] == "store"]
-    if owner_ads and store_ads:
-        return owner_ads[:1] + store_ads[:max(0, limit - 1)]
-    return (owner_ads or store_ads)[:limit]
+    # Owner Center campaigns are private to the owner's own installation.
+    # Customer-facing stores must never display the global owner cache.
+    return safe_ads[:max(0, int(limit))]
