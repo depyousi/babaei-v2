@@ -12,7 +12,7 @@ hard-coded username/password fallback.
 
 ## Runtime boundaries
 
-- Bot and web services run as the unprivileged `babaei` account.
+- Bot and web services run as the dedicated unprivileged `babaei-v2` account.
 - The web server binds to loopback; Caddy is the only public HTTP(S) entry point.
 - The web process may control only the dedicated bot systemd unit via a narrow
   sudoers policy.
@@ -23,6 +23,10 @@ hard-coded username/password fallback.
 - Logout is POST-only.
 - Web backups contain only the database. Archive extraction and code restore are
   not exposed through the web panel.
+
+## Continuous integration
+
+The `.github/workflows/ci.yml` workflow runs on pushes and pull requests. It installs the pinned runtime dependencies, runs the unittest suite, compiles Python sources and checks installer/update shell syntax. A passing CI run does not replace a clean Ubuntu installation rehearsal, live-panel adapter tests or a real-database migration rehearsal.
 
 ## Before each public release
 
