@@ -125,8 +125,9 @@ async def sync_global_ads(db_path: str) -> bool:
 async def telemetry_loop(db_path: str, interval_seconds: int = 6 * 60 * 60) -> None:
     while True:
         try:
+            # Customer installations may report aggregate telemetry only.
+            # Owner Center advertising is intentionally not synchronized to stores.
             await send_aggregate_telemetry(db_path)
-            await sync_global_ads(db_path)
         except Exception:
-            logger.warning("Owner Center background sync failed")
+            logger.warning("Owner Center telemetry delivery failed")
         await asyncio.sleep(interval_seconds)
