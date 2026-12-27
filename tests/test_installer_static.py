@@ -29,7 +29,7 @@ class InstallerStaticTests(unittest.TestCase):
         install_source = (ROOT / "install.sh").read_text(encoding="utf-8")
         sudoers = (ROOT / "deploy" / "babaei-v2.sudoers").read_text(encoding="utf-8")
         self.assertIn("systemctl enable --now babaei-v2-web.service", install_source)
-        self.assertNotIn("systemctl enable --now babaei-v2-bot.service", install_source)
+        self.assertNotIn("systemctl enable babaei-v2-bot.service", install_source)
         self.assertIn("systemctl enable babaei-v2-bot.service", sudoers)
 
     def test_installer_has_no_escaped_newline_shell_tokens(self):
