@@ -1029,6 +1029,8 @@ async def settings_panel_save(
         registry = build_panel_registry(environ=candidate_env)
         await registry.close()
         env_set_many({"PANELS_JSON": candidate_env["PANELS_JSON"], "DEFAULT_PANEL": candidate_env["DEFAULT_PANEL"]})
+        if env.get("BOT_TOKEN", "") == "SETUP_REQUIRED" or not env.get("BOT_TOKEN"):
+            return RedirectResponse("/settings/panel?ok=پنل ذخیره شد؛ اطلاعات ربات را در بخش بات و ادمین‌ها تکمیل کنید", status_code=303)
         if not restart_bot():
             return RedirectResponse("/settings/panel?err=تنظیمات ذخیره شد اما راه‌اندازی مجدد ربات ناموفق بود", status_code=303)
         return RedirectResponse("/settings/panel?ok=تنظیمات پنل ذخیره و ربات راه‌اندازی مجدد شد", status_code=303)
@@ -1119,6 +1121,12 @@ async def settings_bot_save(
             return RedirectResponse("/settings/bot?err=توکن واقعی ربات را وارد کنید", status_code=303)
         updates["BOT_TOKEN"] = bot_token.strip()
     env_set_many(updates)
+    try:
+        configured_panels = json.loads(env_get("PANELS_JSON", "[]") or "[]")
+    except Exception:
+        configured_panels = []
+    if not configured_panels:
+        return RedirectResponse("/settings/bot?ok=اطلاعات ربات ذخیره شد؛ ابتدا یک پنل اتصال اضافه کنید", status_code=303)
     if not restart_bot():
         return RedirectResponse("/settings/bot?err=ذخیره شد اما راه‌اندازی مجدد بات انجام نشد", status_code=303)
     return RedirectResponse("/settings/bot?ok=ذخیره و ری‌استارت شد", status_code=303)
