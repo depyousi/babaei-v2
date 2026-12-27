@@ -242,7 +242,6 @@ if [[ "$SKIP_FIREWALL" != "true" ]]; then
 fi
 
 systemctl daemon-reload
-systemctl enable babaei-v2-bot.service
 systemctl enable --now babaei-v2-web.service
 systemctl enable caddy.service
 systemctl restart caddy.service
