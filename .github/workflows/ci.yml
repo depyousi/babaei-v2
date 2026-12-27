@@ -40,7 +40,20 @@ jobs:
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
 
-      - name: Check shell syntax
+      - name: Import application modules
+        env:
+          BOT_TOKEN: "123456:dummy-token-for-import-smoke-test"
+          SUPPORT: "@babaei_test_support"
+          ADMIN_IDS: "1"
+          DEFAULT_PANEL: "default"
+          PANELS_JSON: '[{"key":"default","type":"nexora","base_url":"https://panel.example","api_token":"dummy-test-token","template_id":1}]'
+          DB_PATH: "/tmp/babaei-ci.sqlite3"
+          PANEL_ADMIN_USER: "ci-admin"
+          PANEL_ADMIN_PASSWORD_HASH: ""
+        run: python -c "import main; import webpanel.app; import owner_center.app"
+
+      - name: Check shell syntax and installer preflight
         run: |
           bash -n install.sh
+          bash install.sh --help >/dev/null
           find scripts owner_center -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
