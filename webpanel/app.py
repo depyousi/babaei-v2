@@ -1178,7 +1178,7 @@ async def settings_bot_save(
         return RedirectResponse("/settings/bot?err=حداقل یک آیدی عددی معتبر برای ادمین وارد کنید", status_code=303)
     updates["ADMIN_IDS"] = ",".join(admin_ids_clean)
     if bot_token.strip():
-        if not re.fullmatch(r"\\d+:[A-Za-z0-9_-]{30,}", bot_token.strip()):
+        if not re.fullmatch(r"\d+:[A-Za-z0-9_-]{30,}", bot_token.strip()):
             return RedirectResponse("/settings/bot?err=فرمت توکن ربات تلگرام معتبر نیست", status_code=303)
         updates["BOT_TOKEN"] = bot_token.strip()
     env_set_many(updates)
