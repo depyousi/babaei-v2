@@ -980,6 +980,62 @@ async def settings_panel_page(request: Request):
     )
 
 
+@app.post("/settings/panel/save")
+async def settings_panel_save(
+    request: Request,
+    panel_key: str = Form(...),
+    panel_type: str = Form(...),
+    base_url: str = Form(...),
+    api_token: str = Form(""),
+    base_path: str = Form(""),
+    template_id: str = Form(""),
+    inbound_ids: str = Form(""),
+    sub_base_url: str = Form(""),
+    flow: str = Form(""),
+    make_default: str = Form(""),
+):
+    if not check_session(request):
+        return RedirectResponse("/login", status_code=303)
+    if not re.fullmatch(r"[a-z0-9_-]{1,16}", panel_key.strip()):
+        return RedirectResponse("/settings/panel?err=کلید پنل باید انگلیسی و کوتاه باشد", status_code=303)
+    try:
+        env = env_get_all()
+        panels = json.loads(env.get("PANELS_JSON", "[]") or "[]")
+        if not isinstance(panels, list):
+            raise ValueError
+        existing = next((p for p in panels if isinstance(p, dict) and p.get("key") == panel_key.strip()), None)
+        token = api_token.strip() or (str(existing.get("api_token", "")) if existing else "")
+        if not token:
+            return RedirectResponse("/settings/panel?err=توکن API الزامی است", status_code=303)
+        kind = panel_type.strip().lower()
+        if kind not in {"sanaei", "nexora"}:
+            return RedirectResponse("/settings/panel?err=نوع پنل نامعتبر است", status_code=303)
+        item = {
+            "key": panel_key.strip(), "type": kind, "base_url": base_url.strip(),
+            "base_path": base_path.strip(), "api_token": token, "flow": flow.strip(),
+        }
+        if kind == "nexora":
+            item["template_id"] = int(template_id)
+        else:
+            ids = [int(value.strip()) for value in inbound_ids.split(",") if value.strip()]
+            item["inbound_ids"] = ids
+            item["sub_base_url"] = sub_base_url.strip()
+        panels = [p for p in panels if not (isinstance(p, dict) and p.get("key") == panel_key.strip())]
+        panels.append(item)
+        candidate_env = dict(env)
+        candidate_env["PANELS_JSON"] = json.dumps(panels, ensure_ascii=False)
+        candidate_env["DEFAULT_PANEL"] = panel_key.strip() if make_default == "1" or not env.get("DEFAULT_PANEL") else env["DEFAULT_PANEL"]
+        from services.panel_manager import build_panel_registry
+        registry = build_panel_registry(environ=candidate_env)
+        await registry.close()
+        env_set_many({"PANELS_JSON": candidate_env["PANELS_JSON"], "DEFAULT_PANEL": candidate_env["DEFAULT_PANEL"]})
+        if not restart_bot():
+            return RedirectResponse("/settings/panel?err=تنظیمات ذخیره شد اما راه‌اندازی مجدد ربات ناموفق بود", status_code=303)
+        return RedirectResponse("/settings/panel?ok=تنظیمات پنل ذخیره و ربات راه‌اندازی مجدد شد", status_code=303)
+    except Exception:
+        return RedirectResponse("/settings/panel?err=ذخیره تنظیمات ناموفق بود؛ مقادیر اتصال را بررسی کنید", status_code=303)
+
+
 @app.post("/settings/panel/test/{panel_key}")
 async def settings_panel_test(panel_key: str, request: Request):
     if not check_session(request):
